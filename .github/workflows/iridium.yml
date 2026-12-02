@@ -39,7 +39,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 9.4.0
+          gradle-version: 9.2.1
 
       - name: 최신 Fabric 버전 확인
         run: |
@@ -48,17 +48,15 @@ jobs:
           echo "loader=$LOADER api=$API"
           echo "GARGS=-Ploader_version=$LOADER -Pfabric_version=$API" >> $GITHUB_ENV
 
-      - name: 함께 테스트할 최적화 모드 찾기 (Modrinth)
-        if: matrix.compat != ''
-        run: |
-          MODS=$(bash ../ci-compat-mods.sh 1.21.11 ${{ matrix.compat }})
-          echo "compat_mods=$MODS"
-          echo "GARGS=$GARGS -Pcompat_mods=$MODS" >> $GITHUB_ENV
-
       - name: 빌드
         run: |
           set -o pipefail
           gradle build $GARGS --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # 실제 사용자처럼 게임의 mods 폴더에 그대로 넣음 (개발 환경에서는 Fabric Loader가 실행할 때 이름을 바꿔 맞춰 줌)
+      - name: 함께 테스트할 최적화 모드 받기 (Modrinth)
+        if: matrix.compat != ''
+        run: bash ../ci-compat-mods.sh 1.21.11 build/run/clientGameTest/mods ${{ matrix.compat }}
 
       - name: 실제 게임 자동 테스트 (가상 화면)
         env:
