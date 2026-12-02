@@ -1,0 +1,46 @@
+{
+  "iridium.title": "Iridium 최적화",
+  "iridium.button": "Iridium",
+  "iridium.button.tooltip": "Iridium 최적화 설정",
+  "iridium.reset": "기본값으로",
+  "iridium.stats": "지난 프레임에 숨김 — 엔티티 %s · 블록 엔티티 %s · 표지판 글자 %s  |  막은 파티클 %s/초",
+  "iridium.stats.nolevel": "월드에 들어가면 Iridium이 아낀 양이 여기 실시간으로 표시돼요",
+  "iridium.stats.off": "Iridium이 꺼져 있어요 (바닐라와 똑같이 동작)",
+  "iridium.unit.blocks": "%s칸",
+  "iridium.unit.count": "%s개",
+  "iridium.unit.fps": "%s FPS",
+
+  "iridium.option.enabled": "Iridium 최적화",
+  "iridium.option.enabled.tooltip": "끄면 아래 기능이 모두 꺼지고 바닐라와 똑같이 동작합니다. 켜고 끄면서 FPS를 비교해 보세요.",
+
+  "iridium.header.entity": "엔티티",
+  "iridium.option.entity": "먼 엔티티 숨기기",
+  "iridium.option.entity.tooltip": "설정한 거리보다 먼 몹·동물·아이템 등은 그리지 않습니다. 몹 농장이나 사람이 많은 곳에서 FPS가 크게 오릅니다. 화살 같은 투사체, 보스, 발광 효과가 있는 엔티티는 항상 보입니다.",
+  "iridium.option.entity.distance": "엔티티 거리",
+  "iridium.option.entity.distance.tooltip": "이 거리 안의 엔티티만 그립니다. 바닐라는 몹 크기와 렌더 거리에 따라 대략 60~130칸까지 그립니다.",
+  "iridium.option.players": "플레이어는 항상 표시",
+  "iridium.option.players.tooltip": "켜 두면 다른 플레이어는 거리와 상관없이 보입니다. PvP에서는 켜 두는 것을 권장해요.",
+
+  "iridium.header.blockentity": "블록 엔티티",
+  "iridium.option.blockentity": "먼 블록 엔티티 숨기기",
+  "iridium.option.blockentity.tooltip": "설정한 거리보다 먼 상자·표지판·현수막·머리·침대 등은 그리지 않습니다. 창고나 마을이 큰 서버에서 효과가 큽니다. 신호기 빛줄기처럼 원래 멀리서 보이는 것은 그대로 보입니다.",
+  "iridium.option.blockentity.distance": "블록 엔티티 거리",
+  "iridium.option.blockentity.distance.tooltip": "이 거리 안의 블록 엔티티만 그립니다. 바닐라는 64칸입니다.",
+  "iridium.option.sign": "먼 표지판 글자 숨기기",
+  "iridium.option.sign.tooltip": "멀리 있는 표지판은 나무판만 그리고 글자는 건너뜁니다. 글자는 읽을 수 없을 만큼 멀어도 그리는 비용이 커서, 표지판이 많은 곳에서 효과가 큽니다. 망원경으로 볼 때는 글자가 보입니다.",
+  "iridium.option.sign.distance": "표지판 글자 거리",
+  "iridium.option.sign.distance.tooltip": "이 거리 안의 표지판만 글자를 그립니다. 바닐라는 64칸입니다.",
+
+  "iridium.header.particles": "파티클",
+  "iridium.option.particles": "파티클 개수 제한",
+  "iridium.option.particles.tooltip": "화면의 파티클이 설정한 개수를 넘으면 새 파티클을 더 만들지 않습니다. TNT 폭발이나 농장 근처에서 갑자기 FPS가 떨어지는 것을 막아 줍니다. 아이템 줍는 효과는 제한하지 않습니다.",
+  "iridium.option.particles.max": "최대 파티클",
+  "iridium.option.particles.max.tooltip": "동시에 존재할 수 있는 파티클 수입니다. 바닐라는 종류별로 16384개까지 허용합니다.",
+
+  "iridium.header.fps": "프레임",
+  "iridium.option.fps": "창 비활성 시 FPS 제한",
+  "iridium.option.fps.tooltip": "다른 창(브라우저, 디스코드 등)을 보고 있을 때 게임 FPS를 낮춰 CPU·그래픽카드·배터리를 아낍니다. 창을 최소화했을 때는 바닐라가 이미 10 FPS로 낮춥니다.",
+  "iridium.option.fps.value": "비활성 FPS",
+  "iridium.option.fps.value.tooltip": "게임 창이 포커스를 잃었을 때의 최대 FPS입니다.",
+  "iridium.option.fps.dynamicfps": "Dynamic FPS 모드가 이미 이 기능을 맡고 있어서 꺼 두었어요."
+}

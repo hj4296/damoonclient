@@ -143,6 +143,9 @@ async function prepare(id, { onProgress = () => {}, onLog = () => {}, needJava =
   // Damoon Core (게임 안 기능) — 지원 버전이면 자동 설치
   try { await damooncore.ensure(inst, gameDir, s => onLog(s + '\n')); }
   catch (e) { onLog(`Damoon Core 설치 실패: ${e.message}\n`); }
+  // Iridium (Damoon 최적화 모드) — 최적화가 켜진 지원 버전이면 자동 설치
+  try { await damooncore.ensureIridium(inst, gameDir, s => onLog(s + '\n')); }
+  catch (e) { onLog(`Iridium 설치 실패: ${e.message}\n`); }
   return { inst, gameDir, java };
 }
 

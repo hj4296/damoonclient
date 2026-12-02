@@ -1,0 +1,177 @@
+package net.damoon.iridium.test;
+
+import net.damoon.iridium.IridiumConfig;
+import net.damoon.iridium.Stats;
+import net.damoon.iridium.screen.IridiumScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 실제 게임을 켜서 Iridium 기능을 확인하는 자동 테스트.
+ * 평지 월드에 멀리 소 300마리, 상자 64개, 표지판 32개를 깔고 Iridium을 끈 상태/켠 상태를 비교합니다.
+ */
+public class IridiumClientGameTest implements FabricClientGameTest {
+    private static final Logger LOG = LoggerFactory.getLogger("Iridium 테스트");
+    private final List<String> report = new ArrayList<>();
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        IridiumConfig cfg = IridiumConfig.INSTANCE;
+        cfg.unfocusedFpsLimit = false; // 가상 화면은 창 포커스가 없어서 측정이 왜곡되지 않게
+
+        // 한국어, 엔티티 거리 150%, FPS 제한 없음 (렌더 거리는 월드에 들어간 뒤 10으로 올림)
+        ctx.runOnClient(mc -> {
+            mc.options.entityDistanceScaling().set(1.5);
+            mc.options.framerateLimit().set(260);
+            mc.options.enableVsync().set(false);
+            mc.options.languageCode = "ko_kr";
+            mc.getLanguageManager().setSelected("ko_kr");
+            mc.reloadResourcePacks();
+        });
+        ctx.waitFor(mc -> mc.getOverlay() == null, 1200);
+
+        // 1) 메뉴: 설정 화면의 Iridium 버튼 → Iridium 설정 화면
+        ctx.setScreen(() -> new OptionsScreen(new TitleScreen(), Minecraft.getInstance().options));
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("iridium-01-options");
+        ctx.clickScreenButton("iridium.button");
+        ctx.waitForScreen(IridiumScreen.class);
+        ctx.waitTicks(3);
+        ctx.takeScreenshot("iridium-02-settings-menu");
+        ctx.setScreen(() -> null);
+
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            sp.getClientWorld().waitForChunksRender();
+            TestServerContext server = sp.getServer();
+            server.runCommand("time set noon");
+            server.runCommand("weather clear");
+            server.runCommand("forceload add 0 -48 112 48");
+            server.runCommand("tp @a 0 -60 0 -90 0");
+            // 렌더 거리 10 (다문 런처 기본값)
+            ctx.runOnClient(mc -> mc.options.renderDistance().set(10));
+            ctx.waitTicks(20);
+
+            // 멀리(75~98칸) 소 300마리 — 바닐라는 이 설정에서 소를 약 128칸까지 그림
+            for (int i = 0; i < 300; i++) {
+                server.runCommand("summon cow " + (75 + (i % 10) * 2) + " -60 " + (-30 + (i / 10) * 2) + " {NoAI:1b,Silent:1b}");
+            }
+            // 가까이(20~38칸) 소 20마리 — Iridium을 켜도 보여야 함
+            for (int i = 0; i < 20; i++) {
+                server.runCommand("summon cow " + (20 + (i % 10) * 2) + " -60 " + (-4 + (i / 10) * 8) + " {NoAI:1b,Silent:1b}");
+            }
+            // 51~60칸 거리의 상자 64개 (바닐라 64칸 안, Iridium 기본 48칸 밖) → 통째로 숨김
+            server.runCommand("fill 45 -60 -40 45 -57 -25 chest[facing=west]");
+            // 33~40칸 거리의 표지판 16개 (Iridium 기본 24칸 밖) → 나무판만 보이고 글자는 숨김
+            server.runCommand("fill 32 -60 8 32 -60 23 oak_sign[rotation=4]{front_text:{messages:[\"Iridium\",\"far\",\"\",\"\"]}}");
+            // 10칸 거리의 표지판 4개 → 글자가 보여야 함
+            server.runCommand("fill 10 -60 3 10 -60 6 oak_sign[rotation=4]{front_text:{messages:[\"Iridium\",\"near\",\"\",\"\"]}}");
+            // 소 320마리가 모두 클라이언트에 도착하고 청크가 그려질 때까지 대기
+            ctx.waitFor(mc -> mc.level.getEntityCount() >= 321, 2400);
+            ctx.waitTicks(200);
+            int known = ctx.computeOnClient(mc -> mc.level.getEntityCount());
+            log("클라이언트가 아는 엔티티: %d", known);
+            check(known >= 300, "소환한 소가 클라이언트에 다 보여야 함 (테스트 준비)");
+
+            // 2) 끈 상태 vs 켠 상태
+            Result off = measure(ctx, false, "iridium-03-off");
+            Result on = measure(ctx, true, "iridium-04-on");
+            log("그린 엔티티: 끔 %d → 켬 %d (숨긴 엔티티 %d)", off.entities, on.entities, on.hiddenEntities);
+            log("그린 블록 엔티티: 끔 %d → 켬 %d (숨긴 블록 엔티티 %d)", off.blockEntities, on.blockEntities, on.hiddenBlockEntities);
+            log("숨긴 표지판 글자: 끔 %d → 켬 %d", off.hiddenSigns, on.hiddenSigns);
+            log("FPS (소프트웨어 렌더링): 끔 %.1f → 켬 %.1f (%+.0f%%)", off.fps, on.fps, (on.fps / off.fps - 1) * 100);
+
+            check(off.hiddenEntities == 0 && off.hiddenBlockEntities == 0 && off.hiddenSigns == 0, "끈 상태에서는 아무것도 숨기지 않아야 함");
+            check(on.hiddenEntities >= 250, "켠 상태에서 먼 소 대부분을 숨겨야 함");
+            check(on.hiddenBlockEntities >= 50, "먼 상자를 숨겨야 함");
+            check(on.hiddenSigns >= 12, "먼 표지판 글자를 숨겨야 함");
+            // 실제로 그린 개수 (다른 모드가 월드 렌더링을 바꾸면 셀 수 없을 수 있어서, 셀 수 있을 때만 확인)
+            if (off.entities > 0) {
+                check(off.entities >= 300, "끈 상태에서는 바닐라처럼 먼 소도 그려야 함");
+                check(on.entities >= 20, "가까운 소 20마리는 계속 보여야 함");
+                check(off.entities - on.entities >= 250, "그리는 엔티티 수가 크게 줄어야 함");
+            } else {
+                log("(그린 엔티티 수는 다른 렌더링 모드 때문에 셀 수 없어 건너뜀)");
+            }
+            if (off.blockEntities > 0) {
+                check(off.blockEntities - on.blockEntities >= 50, "그리는 블록 엔티티 수가 줄어야 함");
+            } else {
+                log("(그린 블록 엔티티 수는 다른 렌더링 모드 때문에 셀 수 없어 건너뜀)");
+            }
+
+            // 3) 파티클 제한: 불꽃 파티클 2만 개를 한 번에 뿌려 봄
+            int particlesOff = burstParticles(ctx, server, false);
+            int particlesOn = burstParticles(ctx, server, true);
+            log("파티클 2만 개 뿌린 뒤 실제 개수: 끔 %d → 켬 %d (최대 %d)", particlesOff, particlesOn, cfg.maxParticles);
+            check(particlesOff > cfg.maxParticles, "끈 상태에서는 바닐라처럼 많이 생겨야 함");
+            check(particlesOn <= cfg.maxParticles, "켠 상태에서는 최대 개수를 넘지 않아야 함");
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("iridium-05-particles");
+
+            // 4) 월드 안에서 설정 화면 (실시간 통계 줄)
+            ctx.waitTicks(40);
+            ctx.setScreen(() -> new IridiumScreen(null));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("iridium-06-settings-ingame");
+            ctx.setScreen(() -> null);
+        } finally {
+            IridiumConfig.INSTANCE = new IridiumConfig();
+            try {
+                Files.write(FabricLoader.getInstance().getGameDir().resolve("iridium-test-results.txt"), report, StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                LOG.warn("결과 파일 저장 실패", e);
+            }
+        }
+        LOG.info("Iridium 테스트 모두 통과");
+    }
+
+    private record Result(int entities, int blockEntities, int hiddenEntities, int hiddenBlockEntities, int hiddenSigns, double fps) {}
+
+    private Result measure(ClientGameTestContext ctx, boolean enabled, String screenshot) {
+        IridiumConfig.INSTANCE.enabled = enabled;
+        ctx.waitTicks(20);
+        long frames0 = ctx.computeOnClient(mc -> Stats.frames);
+        long t0 = System.nanoTime();
+        ctx.waitTicks(100);
+        long frames1 = ctx.computeOnClient(mc -> Stats.frames);
+        double fps = (frames1 - frames0) / ((System.nanoTime() - t0) / 1e9);
+        Result r = ctx.computeOnClient(mc -> new Result(TestCounters.entities, TestCounters.blockEntities,
+                Stats.lastEntities, Stats.lastBlockEntities, Stats.lastSignTexts, fps));
+        log("[%s] 그린 엔티티 %d, 블록 엔티티 %d / 숨김 엔티티 %d, 블록 엔티티 %d, 표지판 글자 %d / %.1f FPS",
+                enabled ? "켬" : "끔", r.entities, r.blockEntities, r.hiddenEntities, r.hiddenBlockEntities, r.hiddenSigns, fps);
+        ctx.takeScreenshot(screenshot);
+        return r;
+    }
+
+    private int burstParticles(ClientGameTestContext ctx, TestServerContext server, boolean enabled) {
+        IridiumConfig.INSTANCE.enabled = enabled;
+        ctx.runOnClient(mc -> mc.particleEngine.clearParticles());
+        ctx.waitTicks(2);
+        server.runCommand("particle minecraft:flame 15 -58 0 3 2 3 0 20000 force");
+        ctx.waitTicks(3);
+        return ctx.computeOnClient(mc -> Integer.parseInt(mc.particleEngine.countParticles()));
+    }
+
+    private void log(String fmt, Object... args) {
+        String line = String.format(fmt, args);
+        report.add(line);
+        LOG.info(line);
+    }
+
+    private void check(boolean ok, String what) {
+        log("%s %s", ok ? "[통과]" : "[실패]", what);
+        if (!ok) throw new AssertionError("Iridium 테스트 실패: " + what);
+    }
+}

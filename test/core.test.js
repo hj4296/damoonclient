@@ -164,6 +164,8 @@ t('최적화 프리셋', () => {
   assert.strictEqual(core.coreFile('fabric', '1.21.1'), 'damoon-core-fabric-1.21.1.jar');
   assert.strictEqual(core.coreFile('fabric', '1.21.11'), 'damoon-core-fabric-1.21.11.jar');
   assert.strictEqual(core.coreFile('fabric', '1.8.9'), null);
+  assert.strictEqual(core.iridiumFile('fabric', '1.21.11'), 'iridium-fabric-1.21.11.jar');
+  assert.strictEqual(core.iridiumFile('forge', '1.8.9'), null);
   assert.deepStrictEqual(presetFor('vanilla'), []);
 });
 

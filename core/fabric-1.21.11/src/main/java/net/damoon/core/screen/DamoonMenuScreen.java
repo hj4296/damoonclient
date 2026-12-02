@@ -48,13 +48,31 @@ public class DamoonMenuScreen extends Screen {
             }).bounds(x, y, bw, 20).build());
         }
         int by = y0 + ((mods.length + cols - 1) / cols) * 24 + 8;
-        int half = (totalW - gap) / 2;
+        // Iridium(최적화 모드)이 있으면 아래 줄을 3칸으로 나눠 설정 버튼 추가
+        Screen iridium = iridiumScreen();
+        int n = iridium != null ? 3 : 2;
+        int bw2 = (totalW - (n - 1) * gap) / n;
         Button edit = Button.builder(Component.literal("✥ HUD 위치 편집"),
-                b -> this.minecraft.setScreen(new HudEditScreen(this))).bounds(x0, by, half, 20).build();
+                b -> this.minecraft.setScreen(new HudEditScreen(this))).bounds(x0, by, bw2, 20).build();
         edit.active = this.minecraft.player != null;
         if (!edit.active) edit.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("월드에 들어간 뒤 사용할 수 있어요")));
         addRenderableWidget(edit);
-        addRenderableWidget(Button.builder(Component.literal("완료"), b -> onClose()).bounds(x0 + half + gap, by, half, 20).build());
+        if (iridium != null) {
+            addRenderableWidget(Button.builder(Component.literal("◆ Iridium 최적화"), b -> this.minecraft.setScreen(iridiumScreen()))
+                    .bounds(x0 + bw2 + gap, by, bw2, 20).build());
+        }
+        addRenderableWidget(Button.builder(Component.literal("완료"), b -> onClose()).bounds(x0 + (n - 1) * (bw2 + gap), by, bw2, 20).build());
+    }
+
+    /** Iridium 설정 화면 (Iridium 모드가 없으면 null). 직접 의존하지 않도록 리플렉션으로 엶 */
+    private Screen iridiumScreen() {
+        if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iridium")) return null;
+        try {
+            return (Screen) Class.forName("net.damoon.iridium.Iridium").getMethod("createScreen", Screen.class).invoke(null, this);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            DamoonCore.LOG.warn("Iridium 설정 화면을 열 수 없습니다: {}", e.toString());
+            return null;
+        }
     }
 
     @Override

@@ -1,0 +1,104 @@
+# Iridium(Damoon 최적화 모드) 빌드 + 실제 게임 자동 테스트
+#  - 단독: Iridium만 넣고 테스트
+#  - 최적화 모드와 함께: 런처가 같이 설치하는 Sodium·Lithium 등과 함께 넣고 테스트 (충돌 확인)
+# 결과(테스트 결과, 스크린샷, 게임 로그)는 ci/<이름> 브랜치에 올라가고, v* 태그면 릴리스에 jar가 올라갑니다.
+name: Iridium
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths: ['iridium/**', '.github/workflows/iridium.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fabric-1_21_11:
+    name: Fabric 1.21.11 (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 단독
+            compat: ''
+            branch: iridium-fabric-1.21.11
+          - name: 최적화 모드와 함께
+            compat: sodium lithium entityculling immediatelyfast ferrite-core modernfix moreculling
+            branch: iridium-compat-fabric-1.21.11
+    defaults:
+      run:
+        working-directory: iridium/fabric-1.21.11
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
+
+      - name: 최신 Fabric 버전 확인
+        run: |
+          LOADER=$(curl -fsSL https://meta.fabricmc.net/v2/versions/loader/1.21.11 | jq -r '[.[] | select(.loader.stable)][0].loader.version')
+          API=$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml | grep -oP '(?<=<version>)[^<]*\+1\.21\.11(?=</version>)' | tail -1)
+          echo "loader=$LOADER api=$API"
+          echo "GARGS=-Ploader_version=$LOADER -Pfabric_version=$API" >> $GITHUB_ENV
+
+      - name: 함께 테스트할 최적화 모드 찾기 (Modrinth)
+        if: matrix.compat != ''
+        run: |
+          MODS=$(bash ../ci-compat-mods.sh 1.21.11 ${{ matrix.compat }})
+          echo "compat_mods=$MODS"
+          echo "GARGS=$GARGS -Pcompat_mods=$MODS" >> $GITHUB_ENV
+
+      - name: 빌드
+        run: |
+          set -o pipefail
+          gradle build $GARGS --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: 실제 게임 자동 테스트 (가상 화면)
+        env:
+          DISPLAY: ':99'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          __GLX_VENDOR_LIBRARY_NAME: mesa
+          MESA_GL_VERSION_OVERRIDE: '4.6'
+        run: |
+          Xvfb :99 -screen 0 1280x720x24 +extension GLX +extension RANDR +render -noreset &
+          sleep 2
+          set -o pipefail
+          timeout 1500 gradle runClientGameTest $GARGS --no-daemon 2>&1 | tee test.log
+
+      - name: 결과 올리기 (ci/${{ matrix.branch }} 브랜치)
+        if: always()
+        run: |
+          RUN=build/run/clientGameTest
+          mkdir -p /tmp/ci
+          cp build.log test.log /tmp/ci/ 2>/dev/null || true
+          cp $RUN/iridium-test-results.txt /tmp/ci/ 2>/dev/null || true
+          cp $RUN/screenshots/*.png /tmp/ci/ 2>/dev/null || true
+          cp $RUN/logs/latest.log /tmp/ci/game.log 2>/dev/null || true
+          cp -r $RUN/crash-reports /tmp/ci/ 2>/dev/null || true
+          grep -A80 'Loading [0-9]* mods' $RUN/logs/latest.log | grep -E '^\s+- ' > /tmp/ci/mods.txt 2>/dev/null || true
+          cd /tmp/ci
+          git init -q && git checkout -q -b ci
+          git add -A && git -c user.name=ci -c user.email=ci@damoon commit -qm "run ${{ github.run_id }} (${{ github.ref_name }})" --allow-empty
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci:ci/${{ matrix.branch }}
+
+      - name: 배포용 jar 준비
+        if: matrix.compat == ''
+        run: |
+          mkdir -p ../../dist-iridium
+          cp $(ls build/libs/*.jar | grep -v -- '-sources' | head -1) ../../dist-iridium/iridium-fabric-1.21.11.jar
+      - uses: actions/upload-artifact@v4
+        if: matrix.compat == ''
+        with:
+          name: iridium-fabric-1.21.11
+          path: dist-iridium/*.jar
+      - if: matrix.compat == '' && startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-iridium/*.jar

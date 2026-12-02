@@ -14,6 +14,20 @@
 
 GitHub Actions(`core.yml`)가 빌드한 뒤 가상 화면에서 실제로 게임을 켜 메뉴·HUD·줌을 눌러 보고, 스크린샷을 `ci/<버전>` 브랜치에 올립니다.
 
+## ◆ Iridium (Damoon 최적화 모드)
+
+**Fabric 1.21.11**에서 "최적화"가 켜진 인스턴스에 자동으로 설치되는 Damoon 전용 최적화 모드입니다 (`iridium/` 폴더, [자세한 설명](iridium/README.md)).
+Sodium·Lithium 등과 함께 동작하며, 그 모드들이 손대지 않는 "멀리 있는 것"을 줄여 줍니다.
+
+- 먼 엔티티 숨기기 (기본 64칸, 플레이어·투사체·보스는 항상 표시)
+- 먼 블록 엔티티 숨기기 (상자·표지판·현수막 등, 기본 48칸)
+- 먼 표지판 글자 숨기기 (기본 24칸, 망원경으로 보면 보임)
+- 파티클 개수 제한 (기본 4000개)
+- 창 비활성 시 FPS 제한 (기본 30, Dynamic FPS가 있으면 양보)
+- 설정: ESC → 설정 → 왼쪽 위 `Iridium`, 또는 오른쪽 Shift 메뉴 → `◆ Iridium 최적화`
+
+GitHub Actions(`iridium.yml`)가 실제 게임을 켜서 Iridium을 끈 상태/켠 상태를 비교하는 자동 테스트를 **단독**, 그리고 **Sodium 등 최적화 모드와 함께** 돌립니다.
+
 ## 주요 기능
 
 | 기능 | 내용 |
@@ -40,7 +54,7 @@ GitHub Actions(`core.yml`)가 빌드한 뒤 가상 화면에서 실제로 게임
 ### 최적화
 
 - **최적화 팩 자동 설치** — 버전·로더에 맞는 파일이 있는 모드만 골라 설치하고, 없으면 건너뜁니다.
-  - Fabric/Quilt: Sodium, Lithium, FerriteCore, EntityCulling, ImmediatelyFast, ModernFix, MoreCulling, Dynamic FPS, Krypton (+ 구버전은 Starlight, LazyDFU)
+  - Fabric/Quilt: Sodium, Lithium, FerriteCore, EntityCulling, ImmediatelyFast, ModernFix, MoreCulling, Dynamic FPS, Krypton (+ 구버전은 Starlight, LazyDFU) + **Iridium**(1.21.11)
   - NeoForge: Sodium(없으면 Embeddium), FerriteCore, ModernFix, EntityCulling, ImmediatelyFast, Dynamic FPS
   - Forge: Embeddium/Rubidium, FerriteCore, ModernFix, EntityCulling, ImmediatelyFast, Dynamic FPS, **1.8.9는 Patcher**
 - **GC 튜닝** — Java 21+ 이고 메모리 4GB 이상이면 세대별 ZGC(프레임 끊김 감소), 그 외에는 클라이언트용 G1 설정

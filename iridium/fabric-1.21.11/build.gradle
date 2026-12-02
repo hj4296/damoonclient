@@ -1,0 +1,53 @@
+plugins {
+    id 'fabric-loom' version '1.14-SNAPSHOT'
+}
+
+version = project.mod_version
+group = 'net.damoon'
+base { archivesName = 'iridium-fabric-1.21.11' }
+
+repositories {
+    // 호환성 테스트용 모드(Sodium 등)를 받는 곳 — compat_mods를 줄 때만 사용
+    exclusiveContent {
+        forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // 호환성 테스트: -Pcompat_mods=프로젝트:버전ID,... 로 주면 게임 실행·테스트 때만 함께 넣음 (배포 jar와 무관)
+    if (project.hasProperty('compat_mods')) {
+        project.property('compat_mods').toString().split(',').findAll { it }.each { modLocalRuntime "maven.modrinth:${it}" }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+// 자동 게임 테스트 (배포 jar에는 들어가지 않음): gradle runClientGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'iridium-test'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
