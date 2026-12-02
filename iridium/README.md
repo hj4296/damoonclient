@@ -39,6 +39,7 @@ Sodium 등과 **함께** 쓰는 것을 전제로 만들었고, Iridium 혼자서
 cd iridium/fabric-1.21.11
 gradle build                 # build/libs/iridium-fabric-1.21.11-<버전>.jar
 gradle runClientGameTest     # 실제 게임을 켜서 자동 테스트 (화면 필요, 리눅스는 Xvfb)
+gradle runClientGameTest -Pextra_mods=<폴더>   # 그 폴더의 모드 jar(Sodium 등)를 함께 넣고 테스트
 ```
 
 자동 테스트는 평지 월드에 **멀리 소 300마리, 상자 64개, 표지판 16개**를 깔고, Iridium을 끈 상태와 켠 상태를 비교합니다.

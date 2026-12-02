@@ -38,3 +38,10 @@ fabricApi {
         eula = true
     }
 }
+
+// 함께 테스트할 다른 모드: -Pextra_mods=<폴더> 를 주면 그 폴더의 jar를 게임 테스트 실행에 추가 (실제 mods 폴더처럼 동작)
+if (project.hasProperty('extra_mods')) {
+    tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+        jvmArgs "-Dfabric.addMods=${file(project.property('extra_mods')).absolutePath}"
+    }
+}

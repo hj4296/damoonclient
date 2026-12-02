@@ -53,10 +53,12 @@ jobs:
           set -o pipefail
           gradle build $GARGS --no-daemon --stacktrace 2>&1 | tee build.log
 
-      # 실제 사용자처럼 게임의 mods 폴더에 그대로 넣음 (개발 환경에서는 Fabric Loader가 실행할 때 이름을 바꿔 맞춰 줌)
+      # 배포용 jar를 그대로 넣어 실제 mods 폴더처럼 실행 (-Pextra_mods → fabric.addMods)
       - name: 함께 테스트할 최적화 모드 받기 (Modrinth)
         if: matrix.compat != ''
-        run: bash ../ci-compat-mods.sh 1.21.11 build/run/clientGameTest/mods ${{ matrix.compat }}
+        run: |
+          bash ../ci-compat-mods.sh 1.21.11 "$RUNNER_TEMP/extra-mods" ${{ matrix.compat }}
+          echo "GARGS=$GARGS -Pextra_mods=$RUNNER_TEMP/extra-mods" >> $GITHUB_ENV
 
       - name: 실제 게임 자동 테스트 (가상 화면)
         env:
