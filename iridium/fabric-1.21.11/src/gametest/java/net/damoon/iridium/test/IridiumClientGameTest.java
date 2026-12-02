@@ -64,9 +64,10 @@ public class IridiumClientGameTest implements FabricClientGameTest {
             ctx.runOnClient(mc -> mc.options.renderDistance().set(10));
             ctx.waitTicks(20);
 
-            // 멀리(75~98칸) 소 300마리 — 바닐라는 이 설정에서 소를 약 128칸까지 그림
+            // 멀리(66~80칸) 소 300마리 — Iridium 기본 64칸 밖. 바닐라는 이 설정에서 소를 약 128칸까지 그림
+            // (테스트 서버는 80칸 안의 엔티티만 클라이언트에 보내므로 80칸 안에 배치)
             for (int i = 0; i < 300; i++) {
-                server.runCommand("summon cow " + (75 + (i % 10) * 2) + " -60 " + (-30 + (i / 10) * 2) + " {NoAI:1b,Silent:1b}");
+                server.runCommand("summon cow " + (66 + (i % 5) * 2) + " -60 " + (-30 + i / 5) + " {NoAI:1b,Silent:1b}");
             }
             // 가까이(20~38칸) 소 20마리 — Iridium을 켜도 보여야 함
             for (int i = 0; i < 20; i++) {
@@ -78,9 +79,9 @@ public class IridiumClientGameTest implements FabricClientGameTest {
             server.runCommand("fill 32 -60 8 32 -60 23 oak_sign[rotation=4]{front_text:{messages:[\"Iridium\",\"far\",\"\",\"\"]}}");
             // 10칸 거리의 표지판 4개 → 글자가 보여야 함
             server.runCommand("fill 10 -60 3 10 -60 6 oak_sign[rotation=4]{front_text:{messages:[\"Iridium\",\"near\",\"\",\"\"]}}");
-            // 소 320마리가 모두 클라이언트에 도착하고 청크가 그려질 때까지 대기
-            ctx.waitFor(mc -> mc.level.getEntityCount() >= 321, 2400);
-            ctx.waitTicks(200);
+            // 소 320마리가 클라이언트에 도착하고 청크가 그려질 때까지 대기 (최대 1분)
+            for (int i = 0; i < 60 && ctx.computeOnClient(mc -> mc.level.getEntityCount()) < 321; i++) ctx.waitTicks(20);
+            ctx.waitTicks(100);
             int known = ctx.computeOnClient(mc -> mc.level.getEntityCount());
             log("클라이언트가 아는 엔티티: %d", known);
             check(known >= 300, "소환한 소가 클라이언트에 다 보여야 함 (테스트 준비)");
