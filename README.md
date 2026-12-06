@@ -80,10 +80,22 @@ GitHub Actions(`core.yml`)가 빌드한 뒤 가상 화면에서 실제로 게임
 - **렌더러**: 1.13~1.16은 GL4ES, 1.17 이상은 OpenGL 3.2를 흉내 내는 렌더러(MobileGlues 등)가 필요합니다. 설정에서 렌더러 파일을 직접 넣을 수도 있습니다.
 - **로그인**: 데스크톱과 같은 Microsoft Client ID를 설정 탭에 넣고, 계정 탭에서 코드로 로그인합니다.
 
-설치 파일 만들기: 저장소의 **Actions** 탭 → "Build Damoon Android" → 실행 결과 아래 **Artifacts**에서 `damoon-android`를 받으세요.
+설치 파일 만들기: 저장소의 **Actions** 탭 → "Build Damoon Android" → 실행 결과 아래 **Artifacts**에서 `damoon-android`를 받아 압축을 풀고 설치하세요.
 
-> 게임을 실제로 실행하려면 자바 런타임, 안드로이드용 LWJGL·렌더러·OpenAL이 설치 파일에 함께 들어가야 합니다.
-> 이 부품들은 자동 빌드에서 공개 소스를 받아 만들도록 준비 중이며, 빠져 있으면 앱의 설정 → 부품 상태에 ✗로 표시됩니다.
+게임 실행 부품은 자동 빌드가 공개 소스·꾸러미로 직접 만들어 설치 파일에 넣습니다 (`android/components/`).
+
+| 부품 | 출처 | 용도 |
+|---|---|---|
+| 자바 17·21 런타임 | 터묵스 openjdk 꾸러미를 다시 묶음 (`runtime.py`) | 게임 실행 |
+| LWJGL 3.3.3 네이티브 | LWJGL 소스를 안드로이드용으로 컴파일 (`lwjgl_compile.py`) | 게임 라이브러리 |
+| GL4ES | 소스 빌드 | 1.13 ~ 1.16 그래픽 |
+| MobileGlues | 소스 빌드 | 1.17 이상 그래픽 |
+| OpenAL Soft, FreeType | 소스 빌드 | 소리, 글꼴 |
+
+부품은 버전 표시가 바뀐 것만 다시 만들고, Actions 를 손으로 실행할 때 "부품을 새로 만들기"를 고르면 전부 다시 만듭니다.
+앱의 설정 → 부품 상태에서 들어 있는 부품을 확인할 수 있습니다.
+각 부품은 원래의 사용 허가(라이선스)를 따릅니다: OpenJDK(GPL v2 + 클래스패스 예외), LWJGL(BSD), GL4ES(MIT),
+MobileGlues·OpenAL Soft(LGPL 2.1), FreeType(FTL). 자바 런타임의 사용 허가 문서는 런타임 안의 `legal` 폴더에 그대로 들어 있습니다.
 
 ## 개발 모드
 
