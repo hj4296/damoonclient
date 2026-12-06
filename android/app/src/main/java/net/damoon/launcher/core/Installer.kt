@@ -123,10 +123,12 @@ object Installer {
             "entityShadows:false",
             "mipmapLevels:0",
             "biomeBlendRadius:0",
-            "renderClouds:\"false\"",
             "particles:1",
             "pauseOnLostFocus:true",
+            "autoJump:true",   // 터치 조작에서는 자동 점프가 편함
         )
+        // 1.19 부터는 문자열 값이 따옴표로 저장됨
+        lines += if (Versions.compare(mc, "1.19") >= 0) "renderClouds:\"false\"" else "renderClouds:false"
         if (Versions.compare(mc, "1.18") >= 0) lines += "simulationDistance:5"
         if (Versions.compare(mc, "1.19") >= 0) lines += "onboardAccessibility:false"
         gameDir.mkdirs()
