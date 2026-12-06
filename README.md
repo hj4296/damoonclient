@@ -68,6 +68,23 @@ GitHub Actions(`core.yml`)가 빌드한 뒤 가상 화면에서 실제로 게임
 
 > 코드 서명이 없어서 처음 실행할 때 Windows SmartScreen 경고가 뜰 수 있습니다. "추가 정보 → 실행"을 누르면 됩니다.
 
+## 안드로이드 버전 (`android/`, 개발 중)
+
+휴대폰·태블릿에서 Java Edition을 실행하는 런처입니다. 앱 안에서 자바 가상 머신을 직접 띄우고,
+게임이 쓰는 창·입력 라이브러리(GLFW)는 Damoon이 안드로이드 화면에 맞게 새로 구현한 것으로 바꿔 끼웁니다.
+
+- **지원 버전**: 1.13 ~ 1.21.11 (바닐라·Fabric·Quilt). 1.12.2 이하와 26.x는 아직 지원하지 않습니다.
+- **필요 사양**: 64비트(arm64) 안드로이드 8.0 이상, 메모리 4GB 이상 권장
+- **터치 조작**: 왼쪽 아래 조이스틱 이동, 빈 곳을 끌어 시점 회전, 탭 공격·길게 눌러 부수기, 핫바 탭으로 슬롯 선택.
+  메뉴에서는 탭이 클릭, 길게 누르기가 오른쪽 클릭, 두 손가락이 스크롤입니다. 키보드·마우스를 연결하면 그대로 쓸 수 있습니다.
+- **렌더러**: 1.13~1.16은 GL4ES, 1.17 이상은 OpenGL 3.2를 흉내 내는 렌더러(MobileGlues 등)가 필요합니다. 설정에서 렌더러 파일을 직접 넣을 수도 있습니다.
+- **로그인**: 데스크톱과 같은 Microsoft Client ID를 설정 탭에 넣고, 계정 탭에서 코드로 로그인합니다.
+
+설치 파일 만들기: 저장소의 **Actions** 탭 → "Build Damoon Android" → 실행 결과 아래 **Artifacts**에서 `damoon-android`를 받으세요.
+
+> 게임을 실제로 실행하려면 자바 런타임, 안드로이드용 LWJGL·렌더러·OpenAL이 설치 파일에 함께 들어가야 합니다.
+> 이 부품들은 자동 빌드에서 공개 소스를 받아 만들도록 준비 중이며, 빠져 있으면 앱의 설정 → 부품 상태에 ✗로 표시됩니다.
+
 ## 개발 모드
 
 ```bash
@@ -122,6 +139,16 @@ src/core/
   loaders/fabric.js      Fabric / Quilt / Legacy Fabric
   loaders/forge.js       Forge / NeoForge (설치기 프로세서 직접 실행)
 src/renderer/            화면 (HTML/CSS/JS)
+
+android/app/src/main/
+  cpp/                   네이티브 실행 엔진 (libdamoon.so)
+    jvm.c                자바 가상 머신 실행 (JNI_CreateJavaVM)
+    glfw.c               GLFW 3.4 구현 (EGL 화면, 입력 이벤트, 클립보드)
+    bridge.c             앱 ↔ 엔진 연결
+  java/net/damoon/launcher/
+    core/                버전·설치·로더·로그인·실행 인자 (데스크톱 로직 이식)
+    game/                게임 화면, 터치 조작, 키보드·마우스
+    ui/                  런처 화면 (플레이·계정·설정)
 ```
 
 ## 알려진 제한

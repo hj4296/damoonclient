@@ -101,23 +101,24 @@ class ControlsView(
     private fun mouse(b: Int) = { NativeBridge.sendMouseButton(b, Glfw.PRESS, 0) } to { NativeBridge.sendMouseButton(b, Glfw.RELEASE, 0) }
 
     private val buttons: List<Btn> = buildList {
-        fun add(label: String, right: Boolean, bottom: Boolean, x: Float, y: Float, size: Float, show: Show, action: Pair<() -> Unit, () -> Unit>, toggle: Boolean = false) =
+        fun btn(label: String, right: Boolean, bottom: Boolean, x: Float, y: Float, size: Float, show: Show, action: Pair<() -> Unit, () -> Unit>, toggle: Boolean = false) {
             add(Btn(label, right, bottom, x, y, size, show, action.first, action.second, toggle))
+        }
 
         // 오른쪽 아래: 행동
-        add("점프", true, true, 28f, 36f, 78f, Show.GAME, key(Glfw.KEY_SPACE))
-        add("웅크", true, true, 118f, 22f, 60f, Show.GAME, key(Glfw.KEY_LEFT_SHIFT), toggle = true)
-        add("사용", true, true, 112f, 96f, 62f, Show.GAME, mouse(Glfw.MOUSE_RIGHT))
-        add("공격", true, true, 30f, 128f, 66f, Show.GAME, mouse(Glfw.MOUSE_LEFT))
+        btn("점프", true, true, 28f, 36f, 78f, Show.GAME, key(Glfw.KEY_SPACE))
+        btn("웅크", true, true, 118f, 22f, 60f, Show.GAME, key(Glfw.KEY_LEFT_SHIFT), toggle = true)
+        btn("사용", true, true, 112f, 96f, 62f, Show.GAME, mouse(Glfw.MOUSE_RIGHT))
+        btn("공격", true, true, 30f, 128f, 66f, Show.GAME, mouse(Glfw.MOUSE_LEFT))
         // 위쪽: 메뉴류
-        add("메뉴", true, false, 10f, 10f, 46f, Show.ALWAYS, key(Glfw.KEY_ESCAPE))
-        add("⌨", true, false, 62f, 10f, 46f, Show.ALWAYS, { onKeyboardRequest() } to {})
-        add("가방", true, false, 114f, 10f, 46f, Show.GAME, key(Glfw.KEY_E))
-        add("채팅", true, false, 166f, 10f, 46f, Show.GAME, { Glfw.tapKey(Glfw.KEY_T); onKeyboardRequest() } to {})
-        add("목록", true, false, 218f, 10f, 46f, Show.GAME, key(Glfw.KEY_TAB))
-        add("시점", false, false, 10f, 10f, 46f, Show.GAME, key(Glfw.KEY_F5))
-        add("버림", false, false, 62f, 10f, 46f, Show.GAME, key(Glfw.KEY_Q))
-        add("F3", false, false, 114f, 10f, 46f, Show.GAME, key(Glfw.KEY_F3))
+        btn("메뉴", true, false, 10f, 10f, 46f, Show.ALWAYS, key(Glfw.KEY_ESCAPE))
+        btn("⌨", true, false, 62f, 10f, 46f, Show.ALWAYS, { onKeyboardRequest() } to {})
+        btn("가방", true, false, 114f, 10f, 46f, Show.GAME, key(Glfw.KEY_E))
+        btn("채팅", true, false, 166f, 10f, 46f, Show.GAME, { Glfw.tapKey(Glfw.KEY_T); onKeyboardRequest() } to {})
+        btn("목록", true, false, 218f, 10f, 46f, Show.GAME, key(Glfw.KEY_TAB))
+        btn("시점", false, false, 10f, 10f, 46f, Show.GAME, key(Glfw.KEY_F5))
+        btn("버림", false, false, 62f, 10f, 46f, Show.GAME, key(Glfw.KEY_Q))
+        btn("F3", false, false, 114f, 10f, 46f, Show.GAME, key(Glfw.KEY_F3))
     }
 
     private fun visible(b: Btn) = when (b.show) {
