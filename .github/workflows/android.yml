@@ -27,7 +27,9 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug -Pdamoon.versionCode=${{ github.run_number }} --stacktrace 2>&1 | tee build.log
+          build() { ./gradlew assembleDebug -Pdamoon.versionCode=${{ github.run_number }} --stacktrace 2>&1 | tee build.log; }
+          # 부품 저장소가 잠시 막혔을 때(429)만 한 번 더 시도
+          build || { grep -q "status code 429" build.log && sleep 60 && build; }
 
       - name: 빌드 로그 (실패 시)
         if: failure()

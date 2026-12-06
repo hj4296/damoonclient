@@ -33,7 +33,7 @@ enum class Renderer(val id: String, val label: String, val lib: String?, val gle
 /**
  * 앱에 포함된 외부 부품 관리
  *  - 자바 런타임: assets/runtimes/<이름>.tar.xz → 내부 저장소에 압축 해제
- *  - LWJGL jar: assets/components/lwjgl/*.jar → 내부 저장소로 복사
+ *  - LWJGL jar: assets/components/lwjgl 폴더의 jar → 내부 저장소로 복사
  *  - 네이티브(.so): APK 의 네이티브 라이브러리 폴더 (LWJGL, 렌더러, 소리)
  */
 object Components {
