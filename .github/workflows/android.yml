@@ -1,0 +1,39 @@
+# 다문 클라이언트 안드로이드 런처 설치 파일(.apk) 빌드
+# Actions 탭 → "Build Damoon Android" 실행 → 아래 Artifacts 에서 damoon-android 를 받으세요.
+name: Build Damoon Android
+
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 설치 파일 빌드
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew assembleDebug -Pdamoon.versionCode=${{ github.run_number }} --stacktrace 2>&1 | tee build.log
+
+      - name: 빌드 로그 (실패 시)
+        if: failure()
+        run: grep -E "^e: |error:|FAILED|What went wrong" -A3 build.log | head -80 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: damoon-android
+          path: android/app/build/outputs/apk/debug/*.apk

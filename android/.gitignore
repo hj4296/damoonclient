@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.cxx/
+.externalNativeBuild/
+# 자동 빌드가 채우는 외부 부품 (저장소에는 올리지 않음)
+app/src/main/jniLibs/
+app/src/main/assets/runtimes/
+app/src/main/assets/components/lwjgl/
