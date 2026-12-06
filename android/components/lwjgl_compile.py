@@ -13,6 +13,7 @@ import argparse
 import concurrent.futures
 import hashlib
 import os
+import re
 import subprocess
 import sys
 
@@ -66,6 +67,19 @@ def main():
                 if f.endswith(".c") and platform_ok(os.path.relpath(p, r)):
                     sources.append(p)
 
+    # 다른 파일이 #include "x.c" 로 품는 파일은 따로 컴파일하지 않음 (예: stb_vorbis.c)
+    included = set()
+    for r in roots:
+        for base, _, files in os.walk(r):
+            for f in files:
+                if f.endswith((".c", ".h")):
+                    with open(os.path.join(base, f), errors="replace") as fh:
+                        included.update(re.findall(r'#\s*include\s+"(?:[^"]*/)?([^"/]+\.c)"', fh.read()))
+    skipped_included = [p for p in sources if os.path.basename(p) in included]
+    sources = [p for p in sources if os.path.basename(p) not in included]
+    if skipped_included:
+        print(f"[{a.lib}] 다른 파일에 포함되어 따로 컴파일하지 않음: {', '.join(os.path.basename(p) for p in skipped_included)}")
+
     core_roots = module_dirs(a.lwjgl, "core")
     includes = list(a.include) + all_dirs(roots) + ([d for d in all_dirs(core_roots)] if a.module != "core" else [])
     seen = set()
@@ -84,7 +98,18 @@ def main():
 
     def compile_one(src):
         obj = os.path.join(objdir, hashlib.md5(src.encode()).hexdigest()[:12] + "_" + os.path.basename(src) + ".o")
-        r = subprocess.run([a.cc] + cflags + inc_flags + [src, "-o", obj], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        extra = []
+        for _ in range(4):
+            r = subprocess.run([a.cc] + cflags + extra + inc_flags + [src, "-o", obj], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if r.returncode == 0:
+                break
+            # libffi 의 다른 CPU 전용 상수(FFI_UNIX64 등)는 이 CPU 에 없음 → 쓸 수 없는 값(-1)으로 채움
+            missing = sorted(set(re.findall(r"undeclared identifier '(FFI_[A-Z0-9_]+)'", r.stdout)))
+            if not missing:
+                break
+            extra += ["-D%s=-1" % m for m in missing]
+        if extra:
+            print(f"  {os.path.basename(src)}: 없는 상수 {len(extra)}개를 -1 로 채움")
         return src, obj, r.returncode, r.stdout
 
     ok, failed = [], []

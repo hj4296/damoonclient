@@ -178,12 +178,12 @@ build_gl4es() {
   if [ -f Android.mk ]; then
     "$NDK/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk APP_ABI=$ABI APP_PLATFORM=android-$API \
       APP_LDFLAGS="-Wl,-z,max-page-size=16384" -j"$JOBS" > ndk-build.log 2>&1 || { tail -40 ndk-build.log; return 1; }
-    so=$(find . -path ./build -prune -o -name '*.so' -type f -print | grep -v '/obj/' | head -1)
-    [ -n "$so" ] || so=$(find obj -name '*.so' -type f 2>/dev/null | head -1)
+    so=$(find . -path ./build -prune -o -name '*.so' -type f -print | grep -v '/obj/' | head -1 || true)
+    [ -n "$so" ] || so=$(find obj -name '*.so' -type f 2>/dev/null | head -1 || true)
     if [ -z "$so" ]; then
       # 정적 라이브러리만 나왔으면 공유 라이브러리로 감쌈
       local a
-      a=$(find obj -name '*.a' -type f 2>/dev/null | head -1)
+      a=$(find obj -name '*.a' -type f 2>/dev/null | head -1 || true)
       if [ -n "$a" ]; then
         echo "정적 라이브러리를 감쌈: $a"
         "$CC" -shared -o libgl4es-wrapped.so -Wl,--whole-archive "$a" -Wl,--no-whole-archive \
@@ -199,11 +199,11 @@ build_gl4es() {
     cmake -S . -B build "${CMAKE_ANDROID[@]}" -DNOX11=ON -DNOEGL=OFF -DSTATICLIB=OFF -DDEFAULT_ES=2 \
       -DUSE_ANDROID_LOG=ON > cmake.log 2>&1 || { tail -40 cmake.log; return 1; }
     cmake --build build -j"$JOBS" > build.log 2>&1 || { grep -E "error" build.log | head -20; tail -15 build.log; return 1; }
-    so=$(find build lib -name 'libGL.so*' -type f 2>/dev/null | head -1)
+    so=$(find build lib -name 'libGL.so*' -type f 2>/dev/null | head -1 || true)
   fi
   [ -n "$so" ] || { echo "결과 파일 없음"; return 1; }
   strip_copy "$so" libgl4es.so
-  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -cE ' T gl[A-Z]' | sed 's/^/  내보낸 gl 함수: /'
+  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -cE ' T gl[A-Z]' | sed 's/^/  내보낸 gl 함수: /' || true
   "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -E ' (initialize_gl4es|set_getprocaddress|set_getmainfbsize|gl4es_pre_swap|gl4es_post_swap|glXGetProcAddress.*)$' || true
 }
 
@@ -216,7 +216,8 @@ build_mobileglues() {
   cd mg
   echo "MobileGlues 버전: $(git log -1 --format='%h %cs')"
   local cm dir
-  cm=$(grep -rlE --include=CMakeLists.txt 'add_library\(\s*mobileglues' . | head -1)
+  echo "빌드 설정 파일들:"; find . -name CMakeLists.txt -not -path './build/*' | head -20
+  cm=$(grep -rliE --include=CMakeLists.txt 'add_library\(\s*mobileglues' . | head -1 || true)
   if [ -z "$cm" ]; then
     echo "빌드 설정(CMakeLists.txt)을 찾지 못함:"; find . -maxdepth 6 -name CMakeLists.txt | head -20
     return 1
@@ -226,18 +227,18 @@ build_mobileglues() {
   cmake -S "$dir" -B build "${CMAKE_ANDROID[@]}" > cmake.log 2>&1 || { tail -40 cmake.log; return 1; }
   cmake --build build -j"$JOBS" > build.log 2>&1 || { grep -E "error" build.log | head -30; tail -15 build.log; return 1; }
   local so
-  so=$(find build -name 'libmobileglues.so' -type f | head -1)
+  so=$(find build -iname 'libmobileglues.so' -type f | head -1 || true)
   [ -n "$so" ] || { echo "결과 파일 없음"; return 1; }
   strip_copy "$so" libmobileglues.so
-  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libmobileglues.so" | grep -cE ' T gl[A-Z]' | sed 's/^/  내보낸 gl 함수: /'
+  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libmobileglues.so" | grep -cE ' T gl[A-Z]' | sed 's/^/  내보낸 gl 함수: /' || true
   "$TC/bin/llvm-nm" -D --defined-only "$OUT/libmobileglues.so" | grep -E ' T (glXGetProcAddress.*|eglGetProcAddress|proc_init|init.*)$' || true
 }
 
-run lwjgl "lwjgl-$LWJGL_VERSION-ffi-$LIBFFI_VERSION-r2" build_lwjgl liblwjgl.so liblwjgl_opengl.so liblwjgl_stb.so
+run lwjgl "lwjgl-$LWJGL_VERSION-ffi-$LIBFFI_VERSION-r3" build_lwjgl liblwjgl.so liblwjgl_opengl.so liblwjgl_stb.so
 run freetype "freetype-$FREETYPE_VERSION-r1" build_freetype libfreetype.so
 run openal "openal-$OPENAL_VERSION-r1" build_openal libopenal.so
-run gl4es "gl4es-$GL4ES_REF-r2" build_gl4es libgl4es.so
-run mobileglues "mobileglues-$MOBILEGLUES_REF-r1" build_mobileglues libmobileglues.so
+run gl4es "gl4es-$GL4ES_REF-r3" build_gl4es libgl4es.so
+run mobileglues "mobileglues-$MOBILEGLUES_REF-r2" build_mobileglues libmobileglues.so
 
 echo "결과: $OUT"
 ls -l "$OUT"
