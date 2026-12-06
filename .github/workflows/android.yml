@@ -54,25 +54,29 @@ jobs:
 
       # ---------- 네이티브 부품 ----------
       - name: 네이티브 부품 (저장된 것)
-        id: nat-cache
         if: ${{ !inputs.rebuild }}
         uses: actions/cache/restore@v4
         with:
-          path: android/components/out/jniLibs
-          key: android-natives-${{ hashFiles('android/components/natives.sh', 'android/components/lwjgl_compile.py') }}
+          path: |
+            android/components/out/jniLibs
+            android/components/out/stamps
+          key: android-natives-${{ github.run_id }}
+          restore-keys: android-natives-
 
+      # 부품마다 버전 표시가 있어, 바뀌었거나 없는 부품만 새로 만듦
       - name: 네이티브 부품 만들기
         id: nat
-        if: steps.nat-cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        run: WORK="$RUNNER_TEMP/natives-work" bash components/natives.sh components/out/jniLibs/arm64-v8a
+        run: WORK="$RUNNER_TEMP/natives-work" STAMPS=components/out/stamps bash components/natives.sh components/out/jniLibs/arm64-v8a
 
       - name: 네이티브 부품 저장
-        if: steps.nat.outcome == 'success'
+        if: always() && steps.nat.outcome != 'skipped'
         uses: actions/cache/save@v4
         with:
-          path: android/components/out/jniLibs
-          key: android-natives-${{ hashFiles('android/components/natives.sh', 'android/components/lwjgl_compile.py') }}
+          path: |
+            android/components/out/jniLibs
+            android/components/out/stamps
+          key: android-natives-${{ github.run_id }}
 
       - name: 부품을 앱에 넣기
         run: |

@@ -546,6 +546,9 @@ GLFWAPI GLFWwindow *glfwCreateWindow(int width, int height, const char *title, G
         dm_error(GLFW_NOT_INITIALIZED, "glfwInit 이 호출되지 않았습니다");
         return NULL;
     }
+    // 변환 라이브러리(gl4es 등)는 우리 EGL 컨텍스트를 만들기 전에 불러 둠:
+    // 불러올 때 기능 조사용 임시 EGL 컨텍스트를 만들었다 지우면서 현재 컨텍스트를 풀 수 있기 때문
+    renderer_init_once();
     if (!egl_init()) {
         dm_error(GLFW_API_UNAVAILABLE, "EGL 초기화 실패");
         return NULL;
@@ -1008,6 +1011,9 @@ GLFWAPI void glfwMakeContextCurrent(GLFWwindow *w) {
     }
     t_current = w;
     renderer_init_once();
+    // 변환 라이브러리가 초기화 중에 컨텍스트를 풀었으면 다시 연결
+    if (eglGetCurrentContext() != w->context)
+        eglMakeCurrent(g_egl_display, w->surface, w->surface, w->context);
 }
 
 GLFWAPI GLFWwindow *glfwGetCurrentContext(void) { return t_current; }

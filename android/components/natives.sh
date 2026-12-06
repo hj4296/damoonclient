@@ -4,7 +4,10 @@
 #   liblwjgl.so, liblwjgl_opengl.so, liblwjgl_stb.so, liblwjgl_tinyfd.so  ← LWJGL 3.3.3 (+ libffi)
 #   libfreetype.so  ← FreeType (1.21 이상 글꼴)
 #   libopenal.so    ← OpenAL Soft (소리)
-#   libgl4es.so     ← GL4ES (데스크톱 OpenGL → 안드로이드 GLES 변환)
+#   libgl4es.so     ← GL4ES (데스크톱 OpenGL → 안드로이드 GLES 변환, 1.13 ~ 1.16)
+#   libmobileglues.so ← MobileGlues (OpenGL 3.2 이상 → GLES 3, 1.17 이상, 시험)
+#
+# 부품마다 '조리법 버전'을 stamps 폴더에 남겨, 버전이 같고 결과 파일이 있으면 다시 빌드하지 않습니다.
 #
 # 사용: natives.sh <결과 폴더(jniLibs/arm64-v8a)> [부품 이름 ...]
 # 한 부품이 실패해도 나머지는 계속 빌드하고, 끝에 실패 목록을 보여 줍니다.
@@ -22,6 +25,7 @@ LIBFFI_VERSION=3.4.6
 FREETYPE_VERSION=2.13.3
 OPENAL_VERSION=1.24.3
 GL4ES_REF=${GL4ES_REF:-master}
+MOBILEGLUES_REF=${MOBILEGLUES_REF:-main}
 API=26
 ABI=arm64-v8a
 
@@ -58,15 +62,32 @@ fetch() { # 주소들 중 받아지는 것 하나 → 파일
   echo "받기 실패: $*"; return 1
 }
 
+STAMPS=${STAMPS:-$OUT/../../stamps}
+STAMPS=$(mkdir -p "$STAMPS" && cd "$STAMPS" && pwd)
 FAILED=()
-run() { # 이름 함수
-  want "$1" || return 0
-  echo "::group::$1"
+run() { # 이름 조리법버전 함수 결과파일...
+  local name=$1 recipe=$2 fn=$3; shift 3
+  want "$name" || return 0
+  local f have=1
+  for f in "$@"; do [ -s "$OUT/$f" ] || have=0; done
+  if [ $have -eq 1 ] && [ "$(cat "$STAMPS/$name" 2>/dev/null)" = "$recipe" ]; then
+    echo "[$name] 이미 있음 ($recipe)"
+    return 0
+  fi
+  echo "::group::$name ($recipe)"
   local t0=$SECONDS
   # if 조건 안에서는 set -e 가 꺼지므로 따로 실행하고 결과만 확인
-  ( set -e; "$2" )
+  ( set -e; "$fn" )
   local rc=$?
-  if [ $rc -eq 0 ]; then echo "[$1] 성공 ($((SECONDS - t0))초)"; else echo "[$1] 실패"; FAILED+=("$1"); fi
+  for f in "$@"; do [ -s "$OUT/$f" ] || rc=1; done
+  if [ $rc -eq 0 ]; then
+    echo "$recipe" > "$STAMPS/$name"
+    echo "[$name] 성공 ($((SECONDS - t0))초)"
+  else
+    rm -f "$STAMPS/$name"
+    echo "[$name] 실패"
+    FAILED+=("$name")
+  fi
   echo "::endgroup::"
 }
 
@@ -115,7 +136,8 @@ build_lwjgl() {
   lwjgl_lib core liblwjgl.so --include "$W/ffi/include" --link "$W/ffi/lib/libffi.a"
   lwjgl_lib opengl liblwjgl_opengl.so
   lwjgl_lib stb liblwjgl_stb.so
-  lwjgl_lib tinyfd liblwjgl_tinyfd.so
+  # 파일 대화 상자(선택): 실패해도 게임은 실행됨
+  lwjgl_lib tinyfd liblwjgl_tinyfd.so || echo "tinyfd 는 건너뜀"
 }
 
 # ---------------- FreeType ----------------
@@ -169,10 +191,37 @@ build_gl4es() {
   "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -E ' (initialize_gl4es|set_getprocaddress|set_getmainfbsize|gl4es_pre_swap|gl4es_post_swap|glXGetProcAddress.*)$' || true
 }
 
-run lwjgl build_lwjgl
-run freetype build_freetype
-run openal build_openal
-run gl4es build_gl4es
+
+# ---------------- MobileGlues (1.17 이상: OpenGL 3.2 이상을 GLES 3 으로) ----------------
+build_mobileglues() {
+  cd "$W"
+  rm -rf mg
+  git clone -q --depth 1 --branch "$MOBILEGLUES_REF" --recurse-submodules --shallow-submodules https://github.com/MobileGL-Dev/MobileGlues.git mg
+  cd mg
+  echo "MobileGlues 버전: $(git log -1 --format='%h %cs')"
+  local cm dir
+  cm=$(grep -rlE --include=CMakeLists.txt 'add_library\(\s*mobileglues' . | head -1)
+  if [ -z "$cm" ]; then
+    echo "빌드 설정(CMakeLists.txt)을 찾지 못함:"; find . -maxdepth 6 -name CMakeLists.txt | head -20
+    return 1
+  fi
+  dir=$(dirname "$cm")
+  echo "빌드 설정: $cm"
+  cmake -S "$dir" -B build "${CMAKE_ANDROID[@]}" > cmake.log 2>&1 || { tail -40 cmake.log; return 1; }
+  cmake --build build -j"$JOBS" > build.log 2>&1 || { grep -E "error" build.log | head -30; tail -15 build.log; return 1; }
+  local so
+  so=$(find build -name 'libmobileglues.so' -type f | head -1)
+  [ -n "$so" ] || { echo "결과 파일 없음"; return 1; }
+  strip_copy "$so" libmobileglues.so
+  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libmobileglues.so" | grep -cE ' T gl[A-Z]' | sed 's/^/  내보낸 gl 함수: /'
+  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libmobileglues.so" | grep -E ' T (glXGetProcAddress.*|eglGetProcAddress|proc_init|init.*)$' || true
+}
+
+run lwjgl "lwjgl-$LWJGL_VERSION-ffi-$LIBFFI_VERSION-r1" build_lwjgl liblwjgl.so liblwjgl_opengl.so liblwjgl_stb.so
+run freetype "freetype-$FREETYPE_VERSION-r1" build_freetype libfreetype.so
+run openal "openal-$OPENAL_VERSION-r1" build_openal libopenal.so
+run gl4es "gl4es-$GL4ES_REF-r1" build_gl4es libgl4es.so
+run mobileglues "mobileglues-$MOBILEGLUES_REF-r1" build_mobileglues libmobileglues.so
 
 echo "결과: $OUT"
 ls -l "$OUT"
