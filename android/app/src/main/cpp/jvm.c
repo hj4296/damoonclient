@@ -3,6 +3,7 @@
 // 안드로이드 앱 프로세스 안에서 별도로 내려받은 자바 런타임의 libjvm.so 를 직접 불러
 // JNI_CreateJavaVM 으로 마인크래프트를 실행합니다. (java 실행 파일을 쓰지 않음:
 // 최신 안드로이드는 앱 데이터 폴더의 실행 파일 실행을 막기 때문)
+#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -13,6 +14,11 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+/* 안드로이드 개발 도구의 jni.h 에는 1.6 까지만 정의되어 있음 */
+#ifndef JNI_VERSION_1_8
+#define JNI_VERSION_1_8 0x00010008
+#endif
 #include "damoon.h"
 
 typedef jint (*create_vm_fn)(JavaVM **, void **, void *);
