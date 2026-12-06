@@ -174,37 +174,30 @@ build_gl4es() {
   git clone -q --depth 1 --branch "$GL4ES_REF" https://github.com/ptitSeb/gl4es.git gl4es
   cd gl4es
   echo "GL4ES 버전: $(git log -1 --format='%h %cs')"
-  local so=""
-  if [ -f Android.mk ]; then
+  local so="" n
+  # 1) CMake 로 공유 라이브러리 빌드 (gl 함수를 그대로 내보냄)
+  if cmake -S . -B build "${CMAKE_ANDROID[@]}" -DNOX11=ON -DNOEGL=OFF -DSTATICLIB=OFF -DGBM=OFF -DDEFAULT_ES=2 \
+       -DUSE_CLOCK=ON -DUSE_ANDROID_LOG=ON > cmake.log 2>&1 \
+     && cmake --build build -j"$JOBS" > build.log 2>&1; then
+    so=$(find build lib -name 'libGL.so*' -type f 2>/dev/null | head -1 || true)
+  else
+    echo "CMake 빌드 실패:"; grep -E "error|Error" cmake.log build.log 2>/dev/null | head -20 || true
+  fi
+  n=0
+  [ -n "$so" ] && n=$("$TC/bin/llvm-nm" -D --defined-only "$so" | grep -cE ' T gl[A-Z]' || true)
+  echo "CMake 결과: ${so:-없음} (gl 함수 $n개)"
+  # 2) 안 되면 ndk-build
+  if [ "${n:-0}" -lt 100 ] && [ -f Android.mk ]; then
+    so=""
     "$NDK/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk APP_ABI=$ABI APP_PLATFORM=android-$API \
       APP_LDFLAGS="-Wl,-z,max-page-size=16384" -j"$JOBS" > ndk-build.log 2>&1 || { tail -40 ndk-build.log; return 1; }
-    so=$(find . -path ./build -prune -o -name '*.so' -type f -print | grep -v '/obj/' | head -1 || true)
-    [ -n "$so" ] || so=$(find obj -name '*.so' -type f 2>/dev/null | head -1 || true)
-    if [ -z "$so" ]; then
-      # 정적 라이브러리만 나왔으면 공유 라이브러리로 감쌈
-      local a
-      a=$(find obj -name '*.a' -type f 2>/dev/null | head -1 || true)
-      if [ -n "$a" ]; then
-        echo "정적 라이브러리를 감쌈: $a"
-        "$CC" -shared -o libgl4es-wrapped.so -Wl,--whole-archive "$a" -Wl,--no-whole-archive \
-          -Wl,-soname,libgl4es.so -Wl,-z,max-page-size=16384 -lEGL -llog -ldl -lm
-        so=libgl4es-wrapped.so
-      else
-        echo "ndk-build 결과:"; tail -15 ndk-build.log; find . -newer Android.mk -type f \( -name '*.so' -o -name '*.a' \) | head
-      fi
-    fi
+    so=$(find libs obj -name '*.so' -type f 2>/dev/null | head -1 || true)
+    [ -n "$so" ] && n=$("$TC/bin/llvm-nm" -D --defined-only "$so" | grep -cE ' T gl[A-Z]' || true)
+    echo "ndk-build 결과: ${so:-없음} (gl 함수 ${n:-0}개)"
   fi
-  if [ -z "$so" ]; then
-    rm -rf build
-    cmake -S . -B build "${CMAKE_ANDROID[@]}" -DNOX11=ON -DNOEGL=OFF -DSTATICLIB=OFF -DDEFAULT_ES=2 \
-      -DUSE_ANDROID_LOG=ON > cmake.log 2>&1 || { tail -40 cmake.log; return 1; }
-    cmake --build build -j"$JOBS" > build.log 2>&1 || { grep -E "error" build.log | head -20; tail -15 build.log; return 1; }
-    so=$(find build lib -name 'libGL.so*' -type f 2>/dev/null | head -1 || true)
-  fi
-  [ -n "$so" ] || { echo "결과 파일 없음"; return 1; }
+  [ -n "$so" ] && [ "${n:-0}" -ge 100 ] || { echo "gl 함수를 내보내는 결과 파일이 없음"; return 1; }
   strip_copy "$so" libgl4es.so
-  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -cE ' T gl[A-Z]' | sed 's/^/  내보낸 gl 함수: /' || true
-  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -E ' (initialize_gl4es|set_getprocaddress|set_getmainfbsize|gl4es_pre_swap|gl4es_post_swap|glXGetProcAddress.*)$' || true
+  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -E ' (initialize_gl4es|set_getprocaddress|set_getmainfbsize|gl4es_pre_swap|gl4es_post_swap|gl4es_GetProcAddress|glXGetProcAddress.*)$' || true
 }
 
 
@@ -217,7 +210,11 @@ build_mobileglues() {
   echo "MobileGlues 버전: $(git log -1 --format='%h %cs')"
   local cm dir
   echo "빌드 설정 파일들:"; find . -name CMakeLists.txt -not -path './build/*' | head -20
-  cm=$(grep -rliE --include=CMakeLists.txt 'add_library\(\s*mobileglues' . | head -1 || true)
+  cm=""
+  for c in ./MobileGlues-cpp/CMakeLists.txt ./CMakeLists.txt ./MobileGlues/src/main/cpp/CMakeLists.txt; do
+    [ -f "$c" ] && { cm=$c; break; }
+  done
+  [ -n "$cm" ] || cm=$(grep -rliE --include=CMakeLists.txt 'add_library\(\s*mobileglues' . | head -1 || true)
   if [ -z "$cm" ]; then
     echo "빌드 설정(CMakeLists.txt)을 찾지 못함:"; find . -maxdepth 6 -name CMakeLists.txt | head -20
     return 1
@@ -228,6 +225,7 @@ build_mobileglues() {
   cmake --build build -j"$JOBS" > build.log 2>&1 || { grep -E "error" build.log | head -30; tail -15 build.log; return 1; }
   local so
   so=$(find build -iname 'libmobileglues.so' -type f | head -1 || true)
+  if [ -z "$so" ]; then echo "만들어진 라이브러리:"; find build -name '*.so' -type f | head; fi
   [ -n "$so" ] || { echo "결과 파일 없음"; return 1; }
   strip_copy "$so" libmobileglues.so
   "$TC/bin/llvm-nm" -D --defined-only "$OUT/libmobileglues.so" | grep -cE ' T gl[A-Z]' | sed 's/^/  내보낸 gl 함수: /' || true
@@ -237,8 +235,8 @@ build_mobileglues() {
 run lwjgl "lwjgl-$LWJGL_VERSION-ffi-$LIBFFI_VERSION-r3" build_lwjgl liblwjgl.so liblwjgl_opengl.so liblwjgl_stb.so
 run freetype "freetype-$FREETYPE_VERSION-r1" build_freetype libfreetype.so
 run openal "openal-$OPENAL_VERSION-r1" build_openal libopenal.so
-run gl4es "gl4es-$GL4ES_REF-r3" build_gl4es libgl4es.so
-run mobileglues "mobileglues-$MOBILEGLUES_REF-r2" build_mobileglues libmobileglues.so
+run gl4es "gl4es-$GL4ES_REF-r4" build_gl4es libgl4es.so
+run mobileglues "mobileglues-$MOBILEGLUES_REF-r3" build_mobileglues libmobileglues.so
 
 echo "결과: $OUT"
 ls -l "$OUT"
