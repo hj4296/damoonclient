@@ -78,7 +78,13 @@ GitHub Actions(`core.yml`)가 빌드한 뒤 가상 화면에서 실제로 게임
 - **터치 조작**: 왼쪽 아래 조이스틱 이동, 빈 곳을 끌어 시점 회전, 탭 공격·길게 눌러 부수기, 핫바 탭으로 슬롯 선택.
   메뉴에서는 탭이 클릭, 길게 누르기가 오른쪽 클릭, 두 손가락이 스크롤입니다. 키보드·마우스를 연결하면 그대로 쓸 수 있습니다.
 - **렌더러**: 1.13~1.16은 GL4ES, 1.17 이상은 OpenGL 3.2를 흉내 내는 렌더러(MobileGlues 등)가 필요합니다. 설정에서 렌더러 파일을 직접 넣을 수도 있습니다.
-- **로그인**: 데스크톱과 같은 Microsoft Client ID를 설정 탭에 넣고, 계정 탭에서 코드로 로그인합니다.
+- **로그인**: 데스크톱과 같은 Microsoft Client ID를 설정 탭에 넣고, 계정 탭의 **Microsoft 계정으로 로그인**을 누르면
+  앱 안에 Microsoft 로그인 화면이 열립니다. 아이디(이메일)와 비밀번호만 입력하면 됩니다 (비밀번호는 Microsoft 페이지에 직접 입력되며 앱은 보지 않습니다).
+  이 방식은 Azure 앱 → **인증** → **플랫폼 추가** → **모바일 및 데스크톱 애플리케이션**에
+  `https://login.microsoftonline.com/common/oauth2/nativeclient` 주소를 등록해야 합니다. 다른 기기에서 코드로 로그인하는 방식도 남아 있습니다.
+- **오프라인 계정**: 계정 탭 → **오프라인 계정 추가**에서 이름만으로 만듭니다. 서버 접속(멀티플레이)은 막히고(`--disableMultiplayer`),
+  그 옵션이 있는 1.16 이상에서만 실행됩니다. 스킨은 설정 탭 → **오프라인 스킨**에서 PNG 파일과 팔 모양(보통·얇은)을 고르면,
+  실행할 때 기본 스킨을 바꾸는 리소스 팩(`resourcepacks/damoon-skin`)이 인스턴스에 만들어져 켜집니다.
 
 설치 파일 만들기: 저장소의 **Actions** 탭 → "Build Damoon Android" → 실행 결과 아래 **Artifacts**에서 `damoon-android`를 받아 압축을 풀고 설치하세요.
 
@@ -117,6 +123,8 @@ npm test           # 단위 테스트 (오프라인)
 1. [Azure Portal](https://portal.azure.com) → **앱 등록** → **새 등록**
    - 지원되는 계정 유형: **개인 Microsoft 계정만**
 2. 등록한 앱 → **인증** → **퍼블릭 클라이언트 흐름 허용: 예** → 저장
+   - 안드로이드 앱의 앱 안 로그인 화면을 쓰려면 같은 화면에서 **플랫폼 추가** → **모바일 및 데스크톱 애플리케이션** →
+     `https://login.microsoftonline.com/common/oauth2/nativeclient` 체크(또는 입력) → 저장
 3. **개요**의 *애플리케이션(클라이언트) ID* 복사
 4. Mojang의 앱 검토 신청서([aka.ms/mce-reviewappid](https://aka.ms/mce-reviewappid))로 Minecraft API 사용 승인을 신청 — 승인 전에는 "Minecraft 서비스 인증 실패"가 납니다
 5. Damoon Client → 왼쪽 아래 ⚙ → Client ID 입력 → 저장 → 로그인
@@ -158,7 +166,7 @@ android/app/src/main/
     glfw.c               GLFW 3.4 구현 (EGL 화면, 입력 이벤트, 클립보드)
     bridge.c             앱 ↔ 엔진 연결
   java/net/damoon/launcher/
-    core/                버전·설치·로더·로그인·실행 인자 (데스크톱 로직 이식)
+    core/                버전·설치·로더·로그인·오프라인 스킨·실행 인자 (데스크톱 로직 이식)
     game/                게임 화면, 터치 조작, 키보드·마우스
     ui/                  런처 화면 (플레이·계정·설정)
 ```

@@ -78,14 +78,18 @@ fun PlayScreen(vm: MainViewModel, state: UiState, modifier: Modifier, onGoAccoun
                     Text("Damoon Client", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     val acc = state.accounts.firstOrNull { it.uuid == state.selectedAccount }
                     Text(
-                        if (acc != null) "${acc.name} 계정으로 플레이" else "계정이 없습니다",
+                        when {
+                            acc == null -> "계정이 없습니다"
+                            acc.offline -> "${acc.name} (오프라인) 계정으로 플레이 · 멀티플레이 불가"
+                            else -> "${acc.name} 계정으로 플레이"
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             if (state.accounts.isEmpty()) {
                 item {
-                    NoticeCard("Microsoft 계정을 추가해야 플레이할 수 있어요.", "계정 추가", onGoAccounts)
+                    NoticeCard("계정을 추가해야 플레이할 수 있어요. Microsoft 계정이나 오프라인 계정을 추가하세요.", "계정 추가", onGoAccounts)
                 }
             }
             val missing = state.components.filter { !it.ok && (it.name.startsWith("자바") || it.name.startsWith("LWJGL")) }

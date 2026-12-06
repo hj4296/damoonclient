@@ -35,6 +35,11 @@ object Settings {
         get() = Renderer.of(prefs.getString("renderer", "auto"))
         set(v) = prefs.edit().putString("renderer", v.id).apply()
 
+    /** 오프라인 스킨의 팔 모양: true = 얇은 팔(알렉스형), false = 보통 팔(스티브형) */
+    var skinSlim: Boolean
+        get() = prefs.getBoolean("skinSlim", false)
+        set(v) = prefs.edit().putBoolean("skinSlim", v).apply()
+
     var showSnapshots: Boolean
         get() = prefs.getBoolean("showSnapshots", false)
         set(v) = prefs.edit().putBoolean("showSnapshots", v).apply()

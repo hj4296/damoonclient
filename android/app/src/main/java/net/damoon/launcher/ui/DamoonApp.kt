@@ -41,6 +41,18 @@ fun DamoonApp(vm: MainViewModel) {
         vm.messages.collect { snackbar.showSnackbar(it) }
     }
 
+    // 앱 안 Microsoft 로그인 화면은 탭 화면 전체를 덮음 (키보드 입력이 잘 되도록 별도 창 대신 같은 화면에 표시)
+    state.webLoginUrl?.let { url ->
+        MsLoginScreen(
+            url = url,
+            busy = state.webLoginBusy,
+            onRedirect = vm::onWebLoginRedirect,
+            onCancel = vm::cancelWebLogin,
+            onUseCode = vm::switchToCodeLogin,
+        )
+        return
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {

@@ -65,6 +65,11 @@ object LaunchBuilder {
         onProgress: (Progress) -> Unit,
     ): Prepared {
         var inst = inst0
+        // 오프라인 계정: 멀티플레이 차단 옵션(--disableMultiplayer)이 있는 1.16 이상만 실행
+        val offline = account.offline
+        if (offline && !supportsDisableMultiplayer(inst.mc)) {
+            throw IllegalStateException("오프라인 계정은 1.16 이상 버전에서만 실행할 수 있어요. 그 아래 버전은 Microsoft 계정으로 로그인하세요.")
+        }
         // 1) 로더 프로필 설치
         if (inst.versionId == null || !Paths.versionJson(inst.versionId!!).isFile && inst.loader != Loader.VANILLA) {
             onProgress(Progress("${inst.loader.label} 설치", 0, 1))
@@ -93,6 +98,9 @@ object LaunchBuilder {
 
         val gameDir = inst.dir.apply { mkdirs() }
         File(gameDir, "mods").mkdirs()
+
+        val playUuid = if (offline) Accounts.offlineUuid(account.name, if (Skins.hasCustom) Settings.skinSlim else null) else account.uuid
+        Skins.applyToInstance(gameDir, install.clientJar, enabled = offline)
         val nativeDir = Paths.nativeLibDir
         val classpath = (lwjgl + install.classpath).joinToString(":") { it.absolutePath }
 
@@ -104,12 +112,12 @@ object LaunchBuilder {
             "assets_root" to install.assetsRoot.absolutePath,
             "game_assets" to install.assetsRoot.absolutePath,
             "assets_index_name" to install.assetsIndex,
-            "auth_uuid" to account.uuid,
-            "auth_access_token" to (account.accessToken ?: "0"),
-            "auth_session" to "token:${account.accessToken}:${account.uuid}",
-            "auth_xuid" to account.xuid,
-            "clientid" to Settings.clientId,
-            "user_type" to "msa",
+            "auth_uuid" to playUuid,
+            "auth_access_token" to (if (offline) "0" else account.accessToken ?: "0"),
+            "auth_session" to (if (offline) "-" else "token:${account.accessToken}:${account.uuid}"),
+            "auth_xuid" to (if (offline) "0" else account.xuid),
+            "clientid" to (if (offline) "" else Settings.clientId),
+            "user_type" to (if (offline) "legacy" else "msa"),
             "user_properties" to "{}",
             "version_type" to "Damoon Android",
             "natives_directory" to nativeDir,
@@ -160,8 +168,9 @@ object LaunchBuilder {
         }
         jvm += inst.jvmArgs.split(Regex("\\s+")).filter { it.isNotBlank() }
 
-        val game = version.optJSONObject("arguments")?.optJSONArray("game")?.let { flatten(it, features).map { a -> substitute(a, vars) } }
-            ?: version.optString("minecraftArguments").split(" ").filter { it.isNotBlank() }.map { substitute(it, vars) }
+        val game = (version.optJSONObject("arguments")?.optJSONArray("game")?.let { flatten(it, features).map { a -> substitute(a, vars) } }
+            ?: version.optString("minecraftArguments").split(" ").filter { it.isNotBlank() }.map { substitute(it, vars) }).toMutableList()
+        if (offline) game += "--disableMultiplayer"   // 멀티플레이·렐름 버튼을 막음
 
         // 자바 런타임이 필요로 하는 라이브러리 (런타임 폴더의 deps + 자바 기본 라이브러리)
         val javaHome = runtime.javaHome
@@ -205,6 +214,13 @@ object LaunchBuilder {
         )
         inst = Instances.update(inst.copy(lastPlayed = System.currentTimeMillis()))
         return Prepared(spec, inst)
+    }
+
+    /** 1.16 부터 게임에 --disableMultiplayer 옵션이 있음. 스냅샷 등은 출시 시점으로 판단 */
+    private suspend fun supportsDisableMultiplayer(mc: String): Boolean {
+        if (Regex("^\\d+\\.\\d+(\\.\\d+)?$").matches(mc)) return Versions.compare(mc, "1.16") >= 0
+        val released = runCatching { Versions.ensureVanillaJson(mc).optString("releaseTime") }.getOrDefault("")
+        return released >= "2020-06-23"
     }
 
     /** 로그에 토큰이 보이지 않게 가림 */

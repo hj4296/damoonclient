@@ -2,10 +2,16 @@
 
 package net.damoon.launcher.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -35,12 +42,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import net.damoon.launcher.core.Accounts
 import net.damoon.launcher.core.Paths
 import net.damoon.launcher.core.Renderer
 import net.damoon.launcher.core.Settings
@@ -57,6 +67,10 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, modifier: Modifier) {
     var renderer by remember { mutableStateOf(Settings.defaultRenderer) }
     var snapshots by remember { mutableStateOf(Settings.showSnapshots) }
     var showLog by remember { mutableStateOf<File?>(null) }
+
+    val pickSkin = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importSkin { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
+    }
 
     val pickRenderer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importRenderer { dest ->
@@ -79,8 +93,60 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, modifier: Modifier) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                "Azure Portal → 앱 등록 → 새 등록(개인 Microsoft 계정만) → 인증에서 '퍼블릭 클라이언트 흐름 허용: 예' → " +
-                    "개요의 애플리케이션(클라이언트) ID 를 넣으세요. Minecraft API 사용 승인(aka.ms/mce-reviewappid)을 받은 ID 여야 합니다.",
+                "Azure Portal → 앱 등록 → 새 등록(개인 Microsoft 계정만) 후:\n" +
+                    "1) 개요의 '애플리케이션(클라이언트) ID' 를 위에 넣기\n" +
+                    "2) 인증 → '플랫폼 추가' → '모바일 및 데스크톱 애플리케이션' → 아래 주소를 체크(또는 입력)하고 저장 (앱 안 로그인 화면용)\n" +
+                    "3) 인증 → '퍼블릭 클라이언트 흐름 허용: 예' (코드로 로그인용)\n" +
+                    "Minecraft API 사용 승인(aka.ms/mce-reviewappid)을 받은 ID 여야 합니다.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SelectionContainer {
+                Text(Accounts.REDIRECT_URI, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            }
+            OutlinedButton(onClick = {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("redirect", Accounts.REDIRECT_URI))
+                vm.toast("주소를 복사했습니다")
+            }) { Text("주소 복사") }
+        }
+
+        Section("오프라인 스킨") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(72.dp).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                    val face = state.skinFace
+                    if (face != null) {
+                        Image(
+                            bitmap = face.asImageBitmap(),
+                            contentDescription = "스킨 얼굴",
+                            filterQuality = FilterQuality.None,
+                            modifier = Modifier.size(72.dp),
+                        )
+                    } else {
+                        Text("기본", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(if (state.skinFace != null) "내 스킨 사용 중" else "기본 스킨 사용 중")
+                    Text(
+                        "오프라인 계정으로 실행할 때만 적용돼요.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickSkin.launch(arrayOf("image/*")) }) { Text("스킨 파일 고르기") }
+                if (state.skinFace != null) OutlinedButton(onClick = vm::clearSkin) { Text("기본 스킨으로") }
+            }
+            Text("팔 모양")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !state.skinSlim, onClick = { vm.setSkinSlim(false) }, label = { Text("보통 팔 (스티브형)") })
+                FilterChip(selected = state.skinSlim, onClick = { vm.setSkinSlim(true) }, label = { Text("얇은 팔 (알렉스형)") })
+            }
+            Text(
+                "64×64 PNG 스킨(예전 64×32 도 가능)을 고르세요. 스킨 사이트에서 받은 파일을 그대로 쓰면 돼요. " +
+                    "팔 모양을 바꾸면 오프라인 계정의 고유 번호가 바뀌어, 길들인 동물이 주인을 알아보지 못할 수 있어요.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

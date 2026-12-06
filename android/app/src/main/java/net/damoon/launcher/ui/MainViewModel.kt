@@ -1,5 +1,6 @@
 package net.damoon.launcher.ui
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -24,8 +25,10 @@ import net.damoon.launcher.core.Paths
 import net.damoon.launcher.core.Progress
 import net.damoon.launcher.core.Renderer
 import net.damoon.launcher.core.Settings
+import net.damoon.launcher.core.Skins
 import net.damoon.launcher.core.VersionEntry
 import net.damoon.launcher.core.Versions
+import net.damoon.launcher.core.WebLogin
 import java.io.File
 
 data class UiState(
@@ -39,7 +42,14 @@ data class UiState(
     val progress: Progress? = null,
     val deviceCode: DeviceCode? = null,
     val loginRunning: Boolean = false,
+    /** 앱 안 Microsoft 로그인 화면에 띄울 주소 (null 이면 닫힘) */
+    val webLoginUrl: String? = null,
+    /** 로그인 화면이 끝난 뒤 계정 확인 중 */
+    val webLoginBusy: Boolean = false,
     val components: List<Components.Status> = emptyList(),
+    /** 오프라인 스킨 미리보기(얼굴). null 이면 기본 스킨 */
+    val skinFace: Bitmap? = null,
+    val skinSlim: Boolean = false,
 )
 
 class MainViewModel : ViewModel() {
@@ -55,6 +65,7 @@ class MainViewModel : ViewModel() {
 
     private var playJob: Job? = null
     private var loginJob: Job? = null
+    private var webLogin: WebLogin? = null
 
     init {
         refresh()
@@ -68,12 +79,15 @@ class MainViewModel : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             val store = Accounts.load()
             val selected = Accounts.selected()?.uuid
+            val face = runCatching { Skins.face() }.getOrNull()
             _state.update {
                 it.copy(
                     instances = Instances.list(),
                     accounts = store.accounts,
                     selectedAccount = selected,
                     components = Components.status(),
+                    skinFace = face,
+                    skinSlim = Settings.skinSlim,
                 )
             }
         }
@@ -124,7 +138,7 @@ class MainViewModel : ViewModel() {
         playJob = viewModelScope.launch {
             _state.update { it.copy(busyInstance = inst.id, progress = Progress("준비", 0, 0)) }
             try {
-                val account = Accounts.selected() ?: throw IllegalStateException("먼저 계정 탭에서 Microsoft 계정을 추가하세요.")
+                val account = Accounts.selected() ?: throw IllegalStateException("먼저 계정 탭에서 계정을 추가하세요.")
                 _state.update { it.copy(progress = Progress("계정 확인", 0, 0)) }
                 val fresh = Accounts.ensureFresh(account, Settings.clientId)
                 val prepared = withContext(Dispatchers.IO) {
@@ -171,6 +185,93 @@ class MainViewModel : ViewModel() {
     }
 
     /* ---------- 계정 ---------- */
+
+    /** 앱 안 로그인 화면 열기 (Microsoft 로그인 페이지에서 아이디·비밀번호 입력) */
+    fun startWebLogin() {
+        if (_state.value.webLoginUrl != null || loginJob?.isActive == true) return
+        try {
+            val login = Accounts.startWebLogin(Settings.clientId)
+            webLogin = login
+            _state.update { it.copy(webLoginUrl = login.url, webLoginBusy = false) }
+        } catch (e: Exception) {
+            toast(e.message ?: "로그인 화면을 열 수 없습니다")
+        }
+    }
+
+    /** 로그인 화면이 돌아올 주소로 이동함 → 코드를 토큰으로 바꾸고 계정 추가 */
+    fun onWebLoginRedirect(url: String) {
+        val login = webLogin ?: return
+        webLogin = null
+        _state.update { it.copy(webLoginBusy = true) }
+        loginJob = viewModelScope.launch {
+            try {
+                val acc = Accounts.finishWebLogin(Settings.clientId, login, url)
+                withContext(Dispatchers.IO) { Accounts.upsert(acc, select = true) }
+                toast("${acc.name} 계정을 추가했습니다")
+            } catch (e: CancellationException) {
+                // 사용자가 취소
+            } catch (e: Exception) {
+                toast(e.message ?: "로그인 실패")
+            } finally {
+                _state.update { it.copy(webLoginUrl = null, webLoginBusy = false) }
+                refresh()
+            }
+        }
+    }
+
+    fun cancelWebLogin() {
+        webLogin = null
+        loginJob?.cancel()
+        _state.update { it.copy(webLoginUrl = null, webLoginBusy = false) }
+    }
+
+    /** 로그인 화면 대신 기기 코드 방식으로 */
+    fun switchToCodeLogin() {
+        cancelWebLogin()
+        startLogin()
+    }
+
+    fun addOfflineAccount(name: String): Boolean {
+        val acc = try {
+            Accounts.offlineAccount(name.trim())
+        } catch (e: Exception) {
+            toast(e.message ?: "이름을 확인하세요")
+            return false
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            Accounts.upsert(acc, select = true)
+            toast("오프라인 계정 ${acc.name} 을(를) 추가했습니다")
+            refresh()
+        }
+        return true
+    }
+
+    /* ---------- 오프라인 스킨 ---------- */
+
+    fun importSkin(read: () -> ByteArray) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                Skins.import(read())
+                toast("스킨을 바꿨습니다. 오프라인 계정으로 실행하면 적용돼요")
+            } catch (e: Exception) {
+                toast(e.message ?: "스킨을 넣지 못했습니다")
+            }
+            refresh()
+        }
+    }
+
+    fun clearSkin() {
+        viewModelScope.launch(Dispatchers.IO) {
+            Skins.clear()
+            toast("기본 스킨으로 되돌렸습니다")
+            refresh()
+        }
+    }
+
+    fun setSkinSlim(slim: Boolean) {
+        Settings.skinSlim = slim
+        _state.update { it.copy(skinSlim = slim) }
+    }
 
     fun startLogin() {
         if (loginJob?.isActive == true) return
