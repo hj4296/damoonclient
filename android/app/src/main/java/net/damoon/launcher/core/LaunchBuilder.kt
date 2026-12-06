@@ -184,6 +184,8 @@ object LaunchBuilder {
             "LIBGL_NOINTOVLHACK" to "1",
             "LIBGL_NOERROR" to "1",
             "LIBGL_GL" to "21",
+            // MobileGlues: 설정·로그 폴더
+            "MG_DIR_PATH" to File(Paths.gameRoot, "MobileGlues").apply { mkdirs() }.absolutePath,
         )
 
         val spec = LaunchSpec(

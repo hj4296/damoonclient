@@ -85,6 +85,8 @@ run() { # 이름 조리법버전 함수 결과파일...
     echo "[$name] 성공 ($((SECONDS - t0))초)"
   else
     rm -f "$STAMPS/$name"
+    # 실패하면 예전 결과도 지움 (깨진 파일이 앱에 들어가지 않게)
+    for f in "$@"; do rm -f "$OUT/$f"; done
     echo "[$name] 실패"
     FAILED+=("$name")
   fi
@@ -175,8 +177,11 @@ build_gl4es() {
   cd gl4es
   echo "GL4ES 버전: $(git log -1 --format='%h %cs')"
   local so="" n
+  # 안드로이드는 librt·libpthread 기능이 기본 라이브러리(libc)에 들어 있음 → 빈 대체 라이브러리로 링크만 통과
+  mkdir -p "$W/stubs"
+  for l in rt pthread; do [ -f "$W/stubs/lib$l.a" ] || "$TC/bin/llvm-ar" rc "$W/stubs/lib$l.a"; done
   # 1) CMake 로 공유 라이브러리 빌드 (gl 함수를 그대로 내보냄)
-  if cmake -S . -B build "${CMAKE_ANDROID[@]}" -DNOX11=ON -DNOEGL=OFF -DSTATICLIB=OFF -DGBM=OFF -DDEFAULT_ES=2 \
+  if cmake -S . -B build "${CMAKE_ANDROID[@]}" -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384 -L$W/stubs" -DNOX11=ON -DNOEGL=OFF -DSTATICLIB=OFF -DGBM=OFF -DDEFAULT_ES=2 \
        -DUSE_CLOCK=ON -DUSE_ANDROID_LOG=ON > cmake.log 2>&1 \
      && cmake --build build -j"$JOBS" > build.log 2>&1; then
     so=$(find build lib -name 'libGL.so*' -type f 2>/dev/null | head -1 || true)
@@ -235,7 +240,7 @@ build_mobileglues() {
 run lwjgl "lwjgl-$LWJGL_VERSION-ffi-$LIBFFI_VERSION-r3" build_lwjgl liblwjgl.so liblwjgl_opengl.so liblwjgl_stb.so
 run freetype "freetype-$FREETYPE_VERSION-r1" build_freetype libfreetype.so
 run openal "openal-$OPENAL_VERSION-r1" build_openal libopenal.so
-run gl4es "gl4es-$GL4ES_REF-r4" build_gl4es libgl4es.so
+run gl4es "gl4es-$GL4ES_REF-r5" build_gl4es libgl4es.so
 run mobileglues "mobileglues-$MOBILEGLUES_REF-r3" build_mobileglues libmobileglues.so
 
 echo "결과: $OUT"

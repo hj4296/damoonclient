@@ -357,7 +357,7 @@ static void renderer_init_once(void) {
         LOGI("변환 라이브러리 없음 - 시스템 GLES 를 그대로 사용");
         return;
     }
-    g_renderer_handle = dlopen(g_renderer.lib_path, RTLD_NOW | RTLD_GLOBAL);
+    g_renderer_handle = dlopen(g_renderer.lib_path, RTLD_NOW | RTLD_LOCAL);
     if (!g_renderer_handle) {
         LOGE("렌더러를 불러오지 못했습니다: %s", dlerror());
         return;
