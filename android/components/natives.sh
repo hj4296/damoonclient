@@ -118,7 +118,7 @@ lwjgl_source() {
     git clone -q --depth 1 --branch "$LWJGL_VERSION" https://github.com/LWJGL/lwjgl3.git "$src"
     cd "$src"
     # 바인딩 생성기 실행 → modules/lwjgl/*/src/generated/c
-    ant -q generate > "$W/lwjgl-generate.log" 2>&1 || { tail -60 "$W/lwjgl-generate.log"; return 1; }
+    ant -q compile-templates generate > "$W/lwjgl-generate.log" 2>&1 || { tail -60 "$W/lwjgl-generate.log"; return 1; }
     touch .generated
   fi
 }
@@ -174,15 +174,31 @@ build_gl4es() {
   git clone -q --depth 1 --branch "$GL4ES_REF" https://github.com/ptitSeb/gl4es.git gl4es
   cd gl4es
   echo "GL4ES 버전: $(git log -1 --format='%h %cs')"
+  local so=""
   if [ -f Android.mk ]; then
     "$NDK/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk APP_ABI=$ABI APP_PLATFORM=android-$API \
       APP_LDFLAGS="-Wl,-z,max-page-size=16384" -j"$JOBS" > ndk-build.log 2>&1 || { tail -40 ndk-build.log; return 1; }
-    local so
-    so=$(find libs/$ABI -name '*.so' | head -1)
-  else
+    so=$(find . -path ./build -prune -o -name '*.so' -type f -print | grep -v '/obj/' | head -1)
+    [ -n "$so" ] || so=$(find obj -name '*.so' -type f 2>/dev/null | head -1)
+    if [ -z "$so" ]; then
+      # 정적 라이브러리만 나왔으면 공유 라이브러리로 감쌈
+      local a
+      a=$(find obj -name '*.a' -type f 2>/dev/null | head -1)
+      if [ -n "$a" ]; then
+        echo "정적 라이브러리를 감쌈: $a"
+        "$CC" -shared -o libgl4es-wrapped.so -Wl,--whole-archive "$a" -Wl,--no-whole-archive \
+          -Wl,-soname,libgl4es.so -Wl,-z,max-page-size=16384 -lEGL -llog -ldl -lm
+        so=libgl4es-wrapped.so
+      else
+        echo "ndk-build 결과:"; tail -15 ndk-build.log; find . -newer Android.mk -type f \( -name '*.so' -o -name '*.a' \) | head
+      fi
+    fi
+  fi
+  if [ -z "$so" ]; then
+    rm -rf build
     cmake -S . -B build "${CMAKE_ANDROID[@]}" -DNOX11=ON -DNOEGL=OFF -DSTATICLIB=OFF -DDEFAULT_ES=2 \
       -DUSE_ANDROID_LOG=ON > cmake.log 2>&1 || { tail -40 cmake.log; return 1; }
-    cmake --build build -j"$JOBS" > build.log 2>&1 || { tail -40 build.log; return 1; }
+    cmake --build build -j"$JOBS" > build.log 2>&1 || { grep -E "error" build.log | head -20; tail -15 build.log; return 1; }
     so=$(find build lib -name 'libGL.so*' -type f 2>/dev/null | head -1)
   fi
   [ -n "$so" ] || { echo "결과 파일 없음"; return 1; }
@@ -217,10 +233,10 @@ build_mobileglues() {
   "$TC/bin/llvm-nm" -D --defined-only "$OUT/libmobileglues.so" | grep -E ' T (glXGetProcAddress.*|eglGetProcAddress|proc_init|init.*)$' || true
 }
 
-run lwjgl "lwjgl-$LWJGL_VERSION-ffi-$LIBFFI_VERSION-r1" build_lwjgl liblwjgl.so liblwjgl_opengl.so liblwjgl_stb.so
+run lwjgl "lwjgl-$LWJGL_VERSION-ffi-$LIBFFI_VERSION-r2" build_lwjgl liblwjgl.so liblwjgl_opengl.so liblwjgl_stb.so
 run freetype "freetype-$FREETYPE_VERSION-r1" build_freetype libfreetype.so
 run openal "openal-$OPENAL_VERSION-r1" build_openal libopenal.so
-run gl4es "gl4es-$GL4ES_REF-r1" build_gl4es libgl4es.so
+run gl4es "gl4es-$GL4ES_REF-r2" build_gl4es libgl4es.so
 run mobileglues "mobileglues-$MOBILEGLUES_REF-r1" build_mobileglues libmobileglues.so
 
 echo "결과: $OUT"

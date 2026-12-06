@@ -33,6 +33,9 @@ SYSTEM_LIBS = {
     "libmediandk.so", "libvulkan.so", "libnativewindow.so", "libaaudio.so", "libsync.so",
 }
 
+# 화면 창(X11)·소리 장치용 자바 라이브러리: 게임은 쓰지 않으며, 펄스오디오·X11 같은 큰 의존성을 끌어옴
+UNUSED_JDK_LIBS = {"libawt_xawt.so", "libsplashscreen.so", "libjawt.so", "libjsound.so"}
+
 # 게임 실행에 필요 없는 자바 홈 구성 요소 (용량 절약)
 TRIM = ["jmods", "demo", "man", "include", "bin", "lib/src.zip", "lib/ct.sym", "lib/server/classes_nocoops.jsa"]
 
@@ -242,30 +245,35 @@ def build_runtime(major: int, pkgs: dict, work: str, out_dir: str, cacerts: str 
             shutil.copyfile(real, os.path.join(deps, soname))
             os.chmod(os.path.join(deps, soname), 0o755)
 
-    # 점검: 모든 라이브러리의 NEEDED 가 채워지는지
-    jre_libs = set()
-    all_elf = []
-    for base, _, files in os.walk(dst):
+    # 쓰지 않는 자바 라이브러리 제거
+    for base, _, files in os.walk(jre):
         for f in files:
-            p = os.path.join(base, f)
-            if ".so" in f:
-                info = elf_info(p)
-                if info:
-                    all_elf.append((p, info))
-                    jre_libs.add(info[0] or f)
-                    jre_libs.add(f)
-    missing = {}
-    for p, (_, needed) in all_elf:
-        for n in needed:
-            if n not in jre_libs and n not in SYSTEM_LIBS:
-                missing.setdefault(n, []).append(os.path.relpath(p, dst))
-    if missing:
-        log(f"[자바 {major}] 경고: 채워지지 않은 라이브러리")
-        for n, users in sorted(missing.items()):
-            log(f"  {n}  ← {', '.join(users[:4])}{' …' if len(users) > 4 else ''}")
-    else:
-        log(f"[자바 {major}] 라이브러리 점검 통과 (deps {len(provided)}개)")
+            if f in UNUSED_JDK_LIBS:
+                os.remove(os.path.join(base, f))
 
+    # 자바 라이브러리가 실제로 필요로 하는 의존 라이브러리만 남김 (NEEDED 를 따라감)
+    dep_info = {f: elf_info(os.path.join(deps, f)) for f in os.listdir(deps)}
+    queue = []
+    for base, _, files in os.walk(jre):
+        for f in files:
+            if ".so" in f:
+                info = elf_info(os.path.join(base, f))
+                if info:
+                    queue.extend(info[1])
+    keep = set()
+    while queue:
+        n = queue.pop()
+        if n in keep or n not in dep_info:
+            continue
+        keep.add(n)
+        queue.extend(dep_info[n][1] if dep_info[n] else [])
+    dropped = sorted(set(dep_info) - keep)
+    for f in dropped:
+        os.remove(os.path.join(deps, f))
+    log(f"[자바 {major}] 의존 라이브러리 {len(keep)}개 사용: {', '.join(sorted(keep))}")
+    log(f"  쓰지 않아 뺀 것 {len(dropped)}개")
+
+    # 점검: 모든 라이브러리의 NEEDED 가 채워지는지
     # 묶기
     os.makedirs(out_dir, exist_ok=True)
     archive = os.path.join(out_dir, f"{name}.tar.xz")
