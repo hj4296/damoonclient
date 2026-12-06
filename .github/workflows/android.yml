@@ -1,15 +1,24 @@
 # 다문 클라이언트 안드로이드 런처 설치 파일(.apk) 빌드
 # Actions 탭 → "Build Damoon Android" 실행 → 아래 Artifacts 에서 damoon-android 를 받으세요.
+#
+# 게임 실행 부품(자바 런타임, LWJGL·렌더러·소리 네이티브)은 공개 소스·꾸러미로 여기서 직접 만들고,
+# 스크립트가 바뀌지 않으면 저장해 둔 것을 다시 씁니다.
 name: Build Damoon Android
 
 on:
   push:
     paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: '부품을 저장된 것 없이 새로 만들기'
+        type: boolean
+        default: false
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: android
@@ -21,6 +30,59 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # ---------- 자바 런타임 ----------
+      - name: 자바 런타임 (저장된 것)
+        id: rt-cache
+        if: ${{ !inputs.rebuild }}
+        uses: actions/cache/restore@v4
+        with:
+          path: android/components/out/runtimes
+          key: android-runtimes-${{ hashFiles('android/components/runtime.py') }}
+
+      - name: 자바 런타임 만들기
+        id: rt
+        if: steps.rt-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: python3 components/runtime.py --out components/out/runtimes --work "$RUNNER_TEMP/runtime-work" --majors 17 21
+
+      - name: 자바 런타임 저장
+        if: steps.rt.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: android/components/out/runtimes
+          key: android-runtimes-${{ hashFiles('android/components/runtime.py') }}
+
+      # ---------- 네이티브 부품 ----------
+      - name: 네이티브 부품 (저장된 것)
+        id: nat-cache
+        if: ${{ !inputs.rebuild }}
+        uses: actions/cache/restore@v4
+        with:
+          path: android/components/out/jniLibs
+          key: android-natives-${{ hashFiles('android/components/natives.sh', 'android/components/lwjgl_compile.py') }}
+
+      - name: 네이티브 부품 만들기
+        id: nat
+        if: steps.nat-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: WORK="$RUNNER_TEMP/natives-work" bash components/natives.sh components/out/jniLibs/arm64-v8a
+
+      - name: 네이티브 부품 저장
+        if: steps.nat.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: android/components/out/jniLibs
+          key: android-natives-${{ hashFiles('android/components/natives.sh', 'android/components/lwjgl_compile.py') }}
+
+      - name: 부품을 앱에 넣기
+        run: |
+          mkdir -p app/src/main/jniLibs app/src/main/assets/runtimes
+          [ -d components/out/jniLibs ] && cp -r components/out/jniLibs/. app/src/main/jniLibs/
+          [ -d components/out/runtimes ] && cp -r components/out/runtimes/. app/src/main/assets/runtimes/
+          echo "네이티브:"; ls -l app/src/main/jniLibs/* 2>/dev/null || echo "  (없음)"
+          echo "자바 런타임:"; ls -l app/src/main/assets/runtimes 2>/dev/null || echo "  (없음)"
+
+      # ---------- 설치 파일 ----------
       - uses: gradle/actions/setup-gradle@v4
 
       - name: 설치 파일 빌드

@@ -129,6 +129,7 @@ object LaunchBuilder {
             "-Xmx${inst.memoryMb}M",
             "-XX:+UseG1GC",
             "-XX:MaxGCPauseMillis=50",
+            "-XX:-UsePerfData",   // /tmp 에 성능 기록 파일을 만들지 않음 (안드로이드에는 /tmp 가 없음)
             "-XX:ErrorFile=${gameDir.absolutePath}/hs_err_pid%p.log",
             "-Djava.io.tmpdir=${tmp.absolutePath}",
             "-Duser.home=${Paths.gameRoot.absolutePath}",
@@ -142,7 +143,7 @@ object LaunchBuilder {
             "-Dorg.lwjgl.opengles.libname=libGLESv2.so",
             "-Dorg.lwjgl.egl.libname=libEGL.so",
             "-Dorg.lwjgl.openal.libname=$nativeDir/libopenal.so",
-            "-Dorg.lwjgl.freetype.libname=$nativeDir/liblwjgl_freetype.so",
+            "-Dorg.lwjgl.freetype.libname=$nativeDir/libfreetype.so",
             "-Dorg.lwjgl.system.allocator=system",
             "-Dorg.lwjgl.util.NoChecks=true",
             // 모드 로더가 별도 창을 띄우지 않게

@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# 게임 실행용 네이티브 부품을 안드로이드(arm64)용으로 빌드 (자동 빌드 전용)
+#
+#   liblwjgl.so, liblwjgl_opengl.so, liblwjgl_stb.so, liblwjgl_tinyfd.so  ← LWJGL 3.3.3 (+ libffi)
+#   libfreetype.so  ← FreeType (1.21 이상 글꼴)
+#   libopenal.so    ← OpenAL Soft (소리)
+#   libgl4es.so     ← GL4ES (데스크톱 OpenGL → 안드로이드 GLES 변환)
+#
+# 사용: natives.sh <결과 폴더(jniLibs/arm64-v8a)> [부품 이름 ...]
+# 한 부품이 실패해도 나머지는 계속 빌드하고, 끝에 실패 목록을 보여 줍니다.
+set -uo pipefail
+
+OUT=$(mkdir -p "$1" && cd "$1" && pwd)
+shift
+ONLY=("$@")
+HERE=$(cd "$(dirname "$0")" && pwd)
+W=${WORK:-$PWD/natives-work}
+mkdir -p "$W"
+
+LWJGL_VERSION=3.3.3
+LIBFFI_VERSION=3.4.6
+FREETYPE_VERSION=2.13.3
+OPENAL_VERSION=1.24.3
+GL4ES_REF=${GL4ES_REF:-master}
+API=26
+ABI=arm64-v8a
+
+SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}
+NDK=""
+for c in "$SDK/ndk/27.3.13750724" "${ANDROID_NDK_LATEST_HOME:-}" "${ANDROID_NDK_HOME:-}"; do
+  if [ -n "$c" ] && [ -d "$c/toolchains/llvm" ]; then NDK=$c; break; fi
+done
+[ -n "$NDK" ] || { echo "안드로이드 개발 도구(NDK)를 찾지 못했습니다"; exit 1; }
+TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
+CC=$TC/bin/aarch64-linux-android$API-clang
+CXX=$TC/bin/aarch64-linux-android$API-clang++
+SYSLIBS=$TC/sysroot/usr/lib/aarch64-linux-android/$API
+CMAKE_ANDROID=(-DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=$ABI
+  -DANDROID_PLATFORM=android-$API -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384")
+JOBS=$(nproc)
+echo "개발 도구: $NDK"
+command -v ant > /dev/null || { sudo apt-get install -y -q ant > /dev/null; }
+
+want() {
+  [ ${#ONLY[@]} -eq 0 ] && return 0
+  local x; for x in "${ONLY[@]}"; do [ "$x" = "$1" ] && return 0; done
+  return 1
+}
+
+fetch() { # 주소들 중 받아지는 것 하나 → 파일
+  local dest=$1; shift
+  [ -s "$dest" ] && return 0
+  local u
+  for u in "$@"; do
+    if curl -fL --retry 3 --retry-delay 5 -o "$dest.part" "$u"; then mv "$dest.part" "$dest"; return 0; fi
+  done
+  echo "받기 실패: $*"; return 1
+}
+
+FAILED=()
+run() { # 이름 함수
+  want "$1" || return 0
+  echo "::group::$1"
+  local t0=$SECONDS
+  # if 조건 안에서는 set -e 가 꺼지므로 따로 실행하고 결과만 확인
+  ( set -e; "$2" )
+  local rc=$?
+  if [ $rc -eq 0 ]; then echo "[$1] 성공 ($((SECONDS - t0))초)"; else echo "[$1] 실패"; FAILED+=("$1"); fi
+  echo "::endgroup::"
+}
+
+strip_copy() { # 라이브러리를 결과 폴더로 (디버그 정보 제거)
+  "$TC/bin/llvm-strip" --strip-unneeded -o "$OUT/$2" "$1"
+  ls -l "$OUT/$2"
+}
+
+# ---------------- libffi (LWJGL 이 콜백에 사용, 정적 라이브러리) ----------------
+build_libffi() {
+  [ -f "$W/ffi/lib/libffi.a" ] && return 0
+  cd "$W"
+  fetch libffi.tar.gz "https://github.com/libffi/libffi/releases/download/v$LIBFFI_VERSION/libffi-$LIBFFI_VERSION.tar.gz"
+  rm -rf "libffi-$LIBFFI_VERSION" && tar xf libffi.tar.gz && cd "libffi-$LIBFFI_VERSION"
+  ./configure --host=aarch64-linux-android --prefix="$W/ffi" --disable-shared --enable-static --with-pic \
+    --disable-docs --disable-multi-os-directory CC="$CC" AR="$TC/bin/llvm-ar" RANLIB="$TC/bin/llvm-ranlib" \
+    CFLAGS="-O2 -fPIC" > configure.log 2>&1 || { tail -40 configure.log; return 1; }
+  make -j"$JOBS" > make.log 2>&1 || { tail -40 make.log; return 1; }
+  make install > /dev/null
+  ls -l "$W/ffi/lib/libffi.a"
+}
+
+# ---------------- LWJGL ----------------
+lwjgl_source() {
+  local src="$W/lwjgl3"
+  if [ ! -f "$src/.generated" ]; then
+    rm -rf "$src"
+    git clone -q --depth 1 --branch "$LWJGL_VERSION" https://github.com/LWJGL/lwjgl3.git "$src"
+    cd "$src"
+    # 바인딩 생성기 실행 → modules/lwjgl/*/src/generated/c
+    ant -q generate > "$W/lwjgl-generate.log" 2>&1 || { tail -60 "$W/lwjgl-generate.log"; return 1; }
+    touch .generated
+  fi
+}
+
+lwjgl_lib() { # 모듈 라이브러리이름 [추가 인자...]
+  local module=$1 lib=$2; shift 2
+  python3 "$HERE/lwjgl_compile.py" --lwjgl "$W/lwjgl3" --module "$module" --lib "$lib" --cc "$CC" \
+    --nm "$TC/bin/llvm-nm" --sysroot-libs "$SYSLIBS" --out "$W/lwjgl-out" --work "$W/lwjgl-obj" "$@"
+  strip_copy "$W/lwjgl-out/$lib" "$lib"
+}
+
+build_lwjgl() {
+  build_libffi
+  lwjgl_source
+  lwjgl_lib core liblwjgl.so --include "$W/ffi/include" --link "$W/ffi/lib/libffi.a"
+  lwjgl_lib opengl liblwjgl_opengl.so
+  lwjgl_lib stb liblwjgl_stb.so
+  lwjgl_lib tinyfd liblwjgl_tinyfd.so
+}
+
+# ---------------- FreeType ----------------
+build_freetype() {
+  cd "$W"
+  fetch freetype.tar.xz \
+    "https://download.savannah.gnu.org/releases/freetype/freetype-$FREETYPE_VERSION.tar.xz" \
+    "https://downloads.sourceforge.net/project/freetype/freetype2/$FREETYPE_VERSION/freetype-$FREETYPE_VERSION.tar.xz"
+  rm -rf "freetype-$FREETYPE_VERSION" ft-build && tar xf freetype.tar.xz
+  cmake -S "freetype-$FREETYPE_VERSION" -B ft-build "${CMAKE_ANDROID[@]}" -DBUILD_SHARED_LIBS=ON \
+    -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON \
+    > ft-cmake.log 2>&1 || { tail -40 ft-cmake.log; return 1; }
+  cmake --build ft-build -j"$JOBS" > ft-build.log 2>&1 || { tail -40 ft-build.log; return 1; }
+  strip_copy "$(find ft-build -maxdepth 1 -name 'libfreetype.so*' -type f | head -1)" libfreetype.so
+}
+
+# ---------------- OpenAL Soft ----------------
+build_openal() {
+  cd "$W"
+  fetch openal.tar.gz "https://github.com/kcat/openal-soft/archive/refs/tags/$OPENAL_VERSION.tar.gz"
+  rm -rf "openal-soft-$OPENAL_VERSION" al-build && tar xf openal.tar.gz
+  cmake -S "openal-soft-$OPENAL_VERSION" -B al-build "${CMAKE_ANDROID[@]}" \
+    -DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -DALSOFT_TESTS=OFF -DALSOFT_INSTALL=OFF \
+    -DALSOFT_BACKEND_OPENSL=ON -DALSOFT_REQUIRE_OPENSL=ON -DALSOFT_EMBED_HRTF_DATA=ON \
+    > al-cmake.log 2>&1 || { tail -60 al-cmake.log; return 1; }
+  cmake --build al-build -j"$JOBS" > al-build.log 2>&1 || { tail -40 al-build.log; return 1; }
+  strip_copy "$(find al-build -maxdepth 1 -name 'libopenal.so*' -type f | head -1)" libopenal.so
+}
+
+# ---------------- GL4ES ----------------
+build_gl4es() {
+  cd "$W"
+  rm -rf gl4es
+  git clone -q --depth 1 --branch "$GL4ES_REF" https://github.com/ptitSeb/gl4es.git gl4es
+  cd gl4es
+  echo "GL4ES 버전: $(git log -1 --format='%h %cs')"
+  if [ -f Android.mk ]; then
+    "$NDK/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk APP_ABI=$ABI APP_PLATFORM=android-$API \
+      APP_LDFLAGS="-Wl,-z,max-page-size=16384" -j"$JOBS" > ndk-build.log 2>&1 || { tail -40 ndk-build.log; return 1; }
+    local so
+    so=$(find libs/$ABI -name '*.so' | head -1)
+  else
+    cmake -S . -B build "${CMAKE_ANDROID[@]}" -DNOX11=ON -DNOEGL=OFF -DSTATICLIB=OFF -DDEFAULT_ES=2 \
+      -DUSE_ANDROID_LOG=ON > cmake.log 2>&1 || { tail -40 cmake.log; return 1; }
+    cmake --build build -j"$JOBS" > build.log 2>&1 || { tail -40 build.log; return 1; }
+    so=$(find build lib -name 'libGL.so*' -type f 2>/dev/null | head -1)
+  fi
+  [ -n "$so" ] || { echo "결과 파일 없음"; return 1; }
+  strip_copy "$so" libgl4es.so
+  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -cE ' T gl[A-Z]' | sed 's/^/  내보낸 gl 함수: /'
+  "$TC/bin/llvm-nm" -D --defined-only "$OUT/libgl4es.so" | grep -E ' (initialize_gl4es|set_getprocaddress|set_getmainfbsize|gl4es_pre_swap|gl4es_post_swap|glXGetProcAddress.*)$' || true
+}
+
+run lwjgl build_lwjgl
+run freetype build_freetype
+run openal build_openal
+run gl4es build_gl4es
+
+echo "결과: $OUT"
+ls -l "$OUT"
+if [ ${#FAILED[@]} -gt 0 ]; then
+  echo "실패한 부품: ${FAILED[*]}"
+  exit 1
+fi

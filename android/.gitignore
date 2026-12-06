@@ -9,3 +9,6 @@ local.properties
 app/src/main/jniLibs/
 app/src/main/assets/runtimes/
 app/src/main/assets/components/lwjgl/
+
+# 부품 빌드 결과
+components/out/

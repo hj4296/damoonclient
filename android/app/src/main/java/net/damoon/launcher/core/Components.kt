@@ -134,6 +134,7 @@ object Components {
                 if (hasNative("liblwjgl.so")) "안드로이드용 포함" else "네이티브 파일 없음"),
             Status("GL4ES 렌더러", hasNative("libgl4es.so"), if (hasNative("libgl4es.so")) "포함" else "없음"),
             Status("MobileGlues 렌더러", hasNative("libmobileglues.so"), if (hasNative("libmobileglues.so")) "포함" else "없음 (1.17 이상 실행에 필요)"),
+            Status("글꼴 (FreeType)", hasNative("libfreetype.so"), if (hasNative("libfreetype.so")) "포함" else "없음 (1.21 이상 일부 버전에 필요)"),
             Status("소리 (OpenAL)", hasNative("libopenal.so"), if (hasNative("libopenal.so")) "포함" else "없음 (소리 없이 실행)"),
         )
     }
