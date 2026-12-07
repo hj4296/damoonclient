@@ -6,8 +6,7 @@
   "client": [
     "GameRendererMixin",
     "MouseHandlerMixin",
-    "OptionInstanceAccessor",
-    "KeyboardHandlerMixin"
+    "OptionInstanceAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

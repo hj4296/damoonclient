@@ -7,8 +7,7 @@
     "GameRendererMixin",
     "MouseHandlerMixin",
     "OptionInstanceAccessor",
-    "ItemInHandRendererMixin",
-    "KeyboardHandlerMixin"
+    "ItemInHandRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

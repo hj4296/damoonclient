@@ -31,7 +31,6 @@ public final class DamoonCore implements ClientModInitializer {
                 "key.damoon.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, CATEGORY));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.damoon.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
-        PauseKey.register();
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("damoon", "hud"), Hud::render);
         ClientTickEvents.END_CLIENT_TICK.register(DamoonCore::tick);
@@ -39,7 +38,6 @@ public final class DamoonCore implements ClientModInitializer {
     }
 
     private static void tick(Minecraft mc) {
-        PauseKey.tick(mc);
         while (menuKey.consumeClick()) {
             if (mc.screen == null) mc.setScreen(new DamoonMenuScreen(null));
         }

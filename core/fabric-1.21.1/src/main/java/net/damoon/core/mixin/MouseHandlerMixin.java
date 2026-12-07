@@ -1,7 +1,6 @@
 package net.damoon.core.mixin;
 
 import net.damoon.core.Cps;
-import net.damoon.core.PauseKey;
 import net.damoon.core.Zoom;
 import net.minecraft.client.MouseHandler;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,11 +15,8 @@ public abstract class MouseHandlerMixin {
         if (Zoom.onScroll(yOffset)) ci.cancel();
     }
 
-    @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "onPress", at = @At("HEAD"))
     private void damoon$countClick(long window, int button, int action, int modifiers, CallbackInfo ci) {
-        if (action != 1) return; // 1 = GLFW_PRESS
-        Cps.click(button);
-        // 게임 메뉴 키를 마우스 버튼으로 바꿨으면 같은 버튼으로 메뉴 닫기
-        if (PauseKey.closeWithMouse(button)) ci.cancel();
+        if (action == 1) Cps.click(button); // 1 = GLFW_PRESS
     }
 }
