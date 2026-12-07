@@ -14,6 +14,20 @@
 
 GitHub Actions(`core.yml`)가 빌드한 뒤 가상 화면에서 실제로 게임을 켜 메뉴·HUD·줌을 눌러 보고, 스크린샷을 `ci/<버전>` 브랜치에 올립니다.
 
+## 모든 망토 (`capes-mod/`)
+
+Mojang 공식 망토 **50종**을 골라 입는 모드입니다. Damoon Core와 같은 버전(1.8.9 Forge, 1.21.1 Fabric, 1.21.11 Fabric)에 자동으로 설치되고, 다른 런처에서도 `allcapes-*.jar`만 mods 폴더에 넣어 따로 쓸 수 있습니다.
+
+- 여는 법: 게임에서 **J** · 설정 → 스킨 사용자 지정 → **✦ 망토 고르기** · 오른쪽 Shift 메뉴 → **✦ 망토**
+- 왼쪽에서 내 캐릭터가 돌면서 망토를 미리 보여 주고, 누르는 즉시 입습니다
+- **다른 사람에게도 보이기**: 고른 망토를 망토 서버(`server/capes-worker.js`, Cloudflare Workers)에 올리고, 같은 모드를 쓰는 사람끼리 서로 보입니다
+  - 올릴 때는 Mojang 세션 서버로 진짜 그 계정인지 확인하므로(서버 접속 때와 같은 방식) 남의 망토를 바꿀 수 없습니다
+  - 그래서 **정품 로그인**일 때만 올라가고, 이 모드를 안 쓰는 사람에게는 보이지 않습니다
+- 망토 그림은 `textures.minecraft.net`에서 받아 `<게임 폴더>/allcapes/cache`에 저장합니다
+- 공식 런처의 스킨 화면에는 나오지 않습니다 (그 화면은 Mojang 계정에 실제로 있는 망토만 보여 줌)
+
+자세한 내용은 [`capes-mod/README.md`](capes-mod/README.md)를 보세요.
+
 ## 주요 기능
 
 | 기능 | 내용 |
@@ -23,7 +37,7 @@ GitHub Actions(`core.yml`)가 빌드한 뒤 가상 화면에서 실제로 게임
 | 모드 | Modrinth 검색 → 원클릭 설치, **필수 의존성 자동 설치**(Fabric API 등), 켜기/끄기, 삭제, 일괄 업데이트, .jar 드래그 앤 드롭 |
 | 최적화 | 아래 "최적화" 참고 |
 | 자바 | Mojang 공식 Java 런타임을 버전에 맞게 자동 설치 (1.8.9→Java 8, 1.20.5+→21, 26.x→25) |
-| 계정 | Microsoft 정품 계정 로그인 (리프레시 토큰은 OS 보안 저장소로 암호화) |
+| 계정 | Microsoft 정품 계정 로그인 — 이메일·비밀번호만 입력 (리프레시 토큰은 OS 보안 저장소로 암호화) |
 | 인스턴스 | 인스턴스마다 모드·월드·설정이 분리, 메모리·해상도·자동 접속 서버·JVM 인자 개별 설정 |
 
 ### 버전별 로더 지원
@@ -79,20 +93,18 @@ npm test           # 단위 테스트 (오프라인)
 ## 로그인 없이 플레이 (공식 런처 사용)
 
 **공식 런처로 플레이** 버튼을 누르면 Damoon이 버전·모드로더·모드·최적화를 준비한 뒤 공식 Minecraft Launcher에 `Damoon · 인스턴스이름` 프로필을 추가합니다.
-공식 런처 → Minecraft: Java Edition → 설치 버전에서 그 프로필로 플레이하면 됩니다. 로그인은 공식 런처 계정을 쓰므로 아래 Client ID 설정이 필요 없습니다.
+공식 런처 → Minecraft: Java Edition → 설치 버전에서 그 프로필로 플레이하면 됩니다. 로그인은 공식 런처 계정을 씁니다.
 
-## Microsoft 로그인 설정 (Damoon에서 직접 실행할 때만)
+## Microsoft 로그인
 
-마인크래프트 계정 인증은 Microsoft에 등록된 앱 ID가 있어야 합니다.
+**계정 → Microsoft 로그인**을 누르면 Microsoft 공식 로그인 창이 뜹니다. 이메일과 비밀번호만 입력하면 끝이고, Azure 앱 등록이나 Client ID 입력은 필요 없습니다.
 
-1. [Azure Portal](https://portal.azure.com) → **앱 등록** → **새 등록**
-   - 지원되는 계정 유형: **개인 Microsoft 계정만**
-2. 등록한 앱 → **인증** → **퍼블릭 클라이언트 흐름 허용: 예** → 저장
-3. **개요**의 *애플리케이션(클라이언트) ID* 복사
-4. Mojang의 앱 검토 신청서([aka.ms/mce-reviewappid](https://aka.ms/mce-reviewappid))로 Minecraft API 사용 승인을 신청 — 승인 전에는 "Minecraft 서비스 인증 실패"가 납니다
-5. Damoon Client → 왼쪽 아래 ⚙ → Client ID 입력 → 저장 → 로그인
+- 로그인 창은 `login.live.com` 공식 페이지 그대로입니다. 비밀번호는 Microsoft 창에만 입력되고 Damoon은 보거나 저장하지 않습니다
+- 공식 Minecraft 런처와 여러 오픈소스 런처가 쓰는 공개 로그인 방식(공개 클라이언트 ID)을 사용합니다
+- 로그인 뒤에는 Microsoft → Xbox Live → Minecraft 순서로 인증하고, 리프레시 토큰은 OS 보안 저장소로 암호화해 둡니다
+- 정품(Java Edition) 계정만 게임을 실행할 수 있습니다
 
-정품(Java Edition) 계정만 게임을 실행할 수 있습니다.
+직접 등록한 Azure 앱을 쓰고 싶다면 환경 변수 `DAMOON_MS_CLIENT_ID`를 설정하면 예전처럼 기기 코드 방식으로 로그인합니다.
 
 ## 폴더 구조
 
@@ -117,11 +129,16 @@ src/core/
   launch.js              실행 인자 생성 (구형 minecraftArguments / 신형 arguments 모두)
   optimize.js            GC 튜닝, 메모리 계산, 최적화 모드 프리셋
   mods.js                Modrinth 검색·설치·의존성·업데이트
-  auth.js                Microsoft → Xbox → Minecraft 인증
+  auth.js                Microsoft 로그인 창 → Xbox → Minecraft 인증
   instances.js           인스턴스 관리, 설치→실행 흐름
+  damooncore.js          Damoon Core · 모든 망토 자동 설치
   loaders/fabric.js      Fabric / Quilt / Legacy Fabric
   loaders/forge.js       Forge / NeoForge (설치기 프로세서 직접 실행)
 src/renderer/            화면 (HTML/CSS/JS)
+core/                    Damoon Core (게임 안 기능 모드, 버전별)
+capes-mod/               모든 망토 모드 (common: 버전 공통 코드, 버전별 폴더)
+server/capes-worker.js   망토 공유 서버 (Cloudflare Workers + KV)
+tools/cape_probe.py      공식 망토 목록 확인 도구
 ```
 
 ## 알려진 제한

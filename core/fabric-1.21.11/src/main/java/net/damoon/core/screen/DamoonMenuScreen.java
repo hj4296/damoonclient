@@ -48,13 +48,42 @@ public class DamoonMenuScreen extends Screen {
             }).bounds(x, y, bw, 20).build());
         }
         int by = y0 + ((mods.length + cols - 1) / cols) * 24 + 8;
-        int half = (totalW - gap) / 2;
+        int third = (totalW - 2 * gap) / 3;
         Button edit = Button.builder(Component.literal("✥ HUD 위치 편집"),
-                b -> this.minecraft.setScreen(new HudEditScreen(this))).bounds(x0, by, half, 20).build();
+                b -> this.minecraft.setScreen(new HudEditScreen(this))).bounds(x0, by, third, 20).build();
         edit.active = this.minecraft.player != null;
         if (!edit.active) edit.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("월드에 들어간 뒤 사용할 수 있어요")));
         addRenderableWidget(edit);
-        addRenderableWidget(Button.builder(Component.literal("완료"), b -> onClose()).bounds(x0 + half + gap, by, half, 20).build());
+        addRenderableWidget(capesButton(x0 + third + gap, by, third));
+        addRenderableWidget(Button.builder(Component.literal("완료"), b -> onClose()).bounds(x0 + 2 * (third + gap), by, totalW - 2 * (third + gap), 20).build());
+    }
+
+    /** 망토 버튼: "모든 망토" 모드가 함께 설치돼 있으면 망토 고르기 화면을 엶 */
+    private Button capesButton(int x, int y, int w) {
+        boolean has = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("allcapes");
+        Button b = Button.builder(Component.literal("✦ 망토"), btn -> {
+            Screen s = capesScreen(this);
+            if (s != null) {
+                Config.save();
+                this.minecraft.setScreen(s);
+            }
+        }).bounds(x, y, w, 20).build();
+        b.active = has;
+        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(has
+                ? "모든 공식 망토 중에서 골라 입기 (단축키 J)"
+                : "망토 모드(모든 망토)가 설치돼 있지 않아요. 다문 런처로 실행하면 자동으로 설치돼요")));
+        return b;
+    }
+
+    /** "모든 망토" 모드(allcapes)가 있으면 그 화면을 열어 줌. 없으면 null */
+    static Screen capesScreen(Screen parent) {
+        if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("allcapes")) return null;
+        try {
+            return (Screen) Class.forName("net.damoon.capes.AllCapes").getMethod("screen", Screen.class).invoke(null, parent);
+        } catch (Throwable t) {
+            DamoonCore.LOG.warn("망토 화면을 열지 못함", t);
+            return null;
+        }
     }
 
     @Override

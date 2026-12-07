@@ -15,6 +15,7 @@ const { neoPrefix } = require('../src/core/loaders/forge');
 const { jvmFlags, presetFor } = require('../src/core/optimize');
 const instances = require('../src/core/instances');
 const mods = require('../src/core/mods');
+const auth = require('../src/core/auth');
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -23,6 +24,19 @@ t('maven 경로', () => {
   assert.strictEqual(mavenPath('net.fabricmc:fabric-loader:0.16.9'), 'net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar');
   assert.strictEqual(mavenPath('org.lwjgl:lwjgl:3.3.3:natives-windows'), 'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar');
   assert.strictEqual(mavenPath('de.oceanlabs.mcp:mcp_config:1.20.1:mappings@txt'), 'de/oceanlabs/mcp/mcp_config/1.20.1/mcp_config-1.20.1-mappings.txt');
+});
+
+t('Microsoft 로그인 창 주소·결과 해석 (Azure 등록 없이)', () => {
+  const u = new URL(auth.liveAuthorizeUrl());
+  assert.strictEqual(u.origin + u.pathname, 'https://login.live.com/oauth20_authorize.srf');
+  assert.strictEqual(u.searchParams.get('client_id'), '00000000402b5328');
+  assert.strictEqual(u.searchParams.get('redirect_uri'), 'https://login.live.com/oauth20_desktop.srf');
+  assert.strictEqual(u.searchParams.get('response_type'), 'code');
+  assert.strictEqual(auth.parseLiveRedirect('https://login.live.com/ppsecure/post.srf?x=1'), null, '로그인 중');
+  assert.strictEqual(auth.parseLiveRedirect('https://login.live.com/oauth20_authorize.srf?client_id=1'), null);
+  assert.deepStrictEqual(auth.parseLiveRedirect('https://login.live.com/oauth20_desktop.srf?code=M.C123_BAY.2.U.abc&lc=1042'), { code: 'M.C123_BAY.2.U.abc' });
+  assert.deepStrictEqual(auth.parseLiveRedirect('https://login.live.com/oauth20_desktop.srf?error=access_denied&error_description=The+user+denied'), { error: '로그인이 취소되었습니다.' });
+  assert.deepStrictEqual(auth.parseLiveRedirect('https://login.live.com/oauth20_desktop.srf?error=server_error&error_description=oops'), { error: 'oops' });
 });
 
 t('버전 비교 (1.8.9 ~ 26.3)', () => {
@@ -164,6 +178,9 @@ t('최적화 프리셋', () => {
   assert.strictEqual(core.coreFile('fabric', '1.21.1'), 'damoon-core-fabric-1.21.1.jar');
   assert.strictEqual(core.coreFile('fabric', '1.21.11'), 'damoon-core-fabric-1.21.11.jar');
   assert.strictEqual(core.coreFile('fabric', '1.8.9'), null);
+  assert.strictEqual(core.capesFile('forge', '1.8.9'), 'allcapes-forge-1.8.9.jar');
+  assert.strictEqual(core.capesFile('fabric', '1.21.11'), 'allcapes-fabric-1.21.11.jar');
+  assert.strictEqual(core.capesFile('fabric', '26.3'), null);
   assert.deepStrictEqual(presetFor('vanilla'), []);
 });
 
@@ -219,6 +236,44 @@ t('인스턴스 생성/수정 + 모드 켜기/끄기', () => {
   assert.ok(fs.existsSync(path.join(off, 'libraries', mavenPath('net.fabricmc:fabric-loader:0.19.3'))), '라이브러리 복사');
   assert.ok(fs.existsSync(path.join(off, 'launcher_profiles.json.damoon-backup')), '백업 생성');
   n++; console.log('✓ 공식 런처로 내보내기');
+
+  // Damoon Core + 모든 망토 자동 설치 (가짜 릴리스 서버)
+  {
+    const http = require('http');
+    const got = [];
+    const srv = http.createServer((req, res) => {
+      got.push(req.url);
+      if (/^\/(damoon-core|allcapes)-fabric-1\.21\.11\.jar$/.test(req.url)) { res.end('jar:' + req.url); return; }
+      res.statusCode = 404; res.end();
+    });
+    await new Promise(r => srv.listen(0, '127.0.0.1', r));
+    process.env.DAMOON_CORE_URL = `http://127.0.0.1:${srv.address().port}/`;
+    const core = require('../src/core/damooncore');
+    const gd = path.join(process.env.DAMOON_HOME, 'core-test');
+    const md = path.join(gd, 'mods');
+    fs.mkdirSync(md, { recursive: true });
+    fs.writeFileSync(path.join(md, 'fabric-api-0.141.6.jar'), 'x'); // 이미 있으니 받지 않음
+    const inst = { mc: '1.21.11', loader: 'fabric' };
+    assert.strictEqual(await core.ensure(inst, gd), true);
+    assert.strictEqual(fs.readFileSync(path.join(md, 'allcapes-fabric-1.21.11.jar'), 'utf8'), 'jar:/allcapes-fabric-1.21.11.jar');
+    assert.ok(fs.existsSync(path.join(md, 'damoon-core-fabric-1.21.11.jar')));
+    got.length = 0;
+    await core.ensure(inst, gd);
+    assert.deepStrictEqual(got, [], '하루 안에는 다시 받지 않음');
+    // 직접 넣은 망토 모드가 있으면 겹치지 않게 런처 것을 치움
+    fs.writeFileSync(path.join(md, 'allcapes-fabric-1.21.11-1.0.0.jar'), 'mine');
+    await core.ensure(inst, gd);
+    assert.ok(!fs.existsSync(path.join(md, 'allcapes-fabric-1.21.11.jar')));
+    fs.rmSync(path.join(md, 'allcapes-fabric-1.21.11-1.0.0.jar'));
+    // 설정에서 끄면 런처가 넣은 파일 제거
+    await core.ensure(inst, gd);
+    assert.ok(fs.existsSync(path.join(md, 'allcapes-fabric-1.21.11.jar')));
+    await core.ensure({ ...inst, capes: false, damoonCore: false }, gd);
+    assert.ok(!fs.existsSync(path.join(md, 'allcapes-fabric-1.21.11.jar')) && !fs.existsSync(path.join(md, 'damoon-core-fabric-1.21.11.jar')));
+    srv.close();
+    delete process.env.DAMOON_CORE_URL;
+    n++; console.log('✓ Damoon Core + 모든 망토 자동 설치/끄기');
+  }
 
   fs.rmSync(process.env.DAMOON_HOME, { recursive: true, force: true });
   console.log(`\n${n}개 테스트 통과`);

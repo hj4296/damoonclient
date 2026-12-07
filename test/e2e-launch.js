@@ -1,6 +1,6 @@
 'use strict';
 // CI 전용 끝-끝 테스트: Damoon 런처 코드로 실제 버전·로더를 설치하고 게임을 실행합니다.
-// 사용법: node test/e2e-launch.js <loader> <mc> [damoon-core.jar]
+// 사용법: node test/e2e-launch.js <loader> <mc> [damoon-core.jar] [allcapes.jar]
 // ※ 테스트용 오프라인 이름으로 싱글플레이만 확인합니다 (CI 가상 머신 전용, 배포용 기능 아님).
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +13,7 @@ const mods = require('../src/core/mods');
 const { installVersion } = require('../src/core/install');
 const { buildArgs, launch, redact } = require('../src/core/launch');
 
-const [loader, mc, coreJar] = process.argv.slice(2);
+const [loader, mc, coreJar, capesJar] = process.argv.slice(2);
 const log = s => process.stdout.write(s.endsWith('\n') ? s : s + '\n');
 let lastPct = -1;
 const progress = p => {
@@ -23,15 +23,18 @@ const progress = p => {
 
 (async () => {
   let inst = instances.create({ name: `e2e ${loader} ${mc}`, mc, loader, optimize: false });
-  inst = instances.save({ ...inst, damoonCore: false }); // 방금 빌드한 jar를 직접 넣음
+  inst = instances.save({ ...inst, damoonCore: false, capes: false }); // 방금 빌드한 jar를 직접 넣음
   const gameDir = P.instanceDir(inst.id);
   fs.mkdirSync(path.join(gameDir, 'mods'), { recursive: true });
-  if (coreJar) {
-    fs.copyFileSync(coreJar, path.join(gameDir, 'mods', path.basename(coreJar)));
-    log(`Damoon Core 넣음: ${path.basename(coreJar)}`);
-  }
 
   const prep = await instances.prepare(inst.id, { onLog: log, onProgress: progress });
+  // 런처가 꺼진 기능의 파일을 치운 뒤에 넣어야 함
+  for (const [jar, label] of [[coreJar, 'Damoon Core'], [capesJar, '모든 망토']]) {
+    if (!jar) continue;
+    if (!fs.existsSync(jar)) { log(`${label} jar 없음, 건너뜀: ${jar}`); continue; }
+    fs.copyFileSync(jar, path.join(gameDir, 'mods', path.basename(jar)));
+    log(`${label} 넣음: ${path.basename(jar)}`);
+  }
   if (loader === 'fabric') await mods.install('fabric-api', { gameDir, mc, loader, onLog: log });
 
   const version = await versions.resolveVersion(prep.inst.versionId);

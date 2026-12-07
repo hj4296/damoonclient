@@ -204,7 +204,8 @@ function fillConfig(i) {
   f.server.value = i.server || ''; f.jvmArgs.value = i.jvmArgs || ''; f.javaPath.value = i.javaPath || '';
   f.optimize.checked = !!i.optimize;
   f.damoonCore.checked = i.damoonCore !== false;
-  $('#core-row').hidden = !coreFor(i.mc, i.loader);
+  f.capes.checked = i.capes !== false;
+  $('#core-row').hidden = $('#capes-row').hidden = !coreFor(i.mc, i.loader);
   D.instances.recommendedMemory(i.mc).then(r => { $('#mem-hint').textContent = `권장: ${(r / 1024).toFixed(1)} GB (시스템 ${(state.info.totalMemMb / 1024).toFixed(0)} GB)`; });
 }
 $('#config-form').memoryMb.oninput = (e) => { $('#mem-out').textContent = (e.target.value / 1024).toFixed(1) + ' GB'; };
@@ -214,7 +215,7 @@ $('#config-form').onsubmit = (e) => guard(async () => {
   await D.instances.update(state.current, {
     name: f.name.value.trim() || cur().name, memoryMb: +f.memoryMb.value,
     width: +f.width.value || 0, height: +f.height.value || 0,
-    server: f.server.value.trim(), jvmArgs: f.jvmArgs.value.trim(), javaPath: f.javaPath.value.trim(), optimize: f.optimize.checked, damoonCore: f.damoonCore.checked,
+    server: f.server.value.trim(), jvmArgs: f.jvmArgs.value.trim(), javaPath: f.javaPath.value.trim(), optimize: f.optimize.checked, damoonCore: f.damoonCore.checked, capes: f.capes.checked,
   });
   toast('저장했습니다.'); loadInstances();
 });
@@ -318,7 +319,7 @@ function loginIdle() {
 }
 function openLogin() { renderAccount(); loginIdle(); $('#dlg-login').showModal(); }
 async function startLogin() {
-  $('#login-body').replaceChildren(el('p', { textContent: '코드를 받는 중…' }));
+  $('#login-body').replaceChildren(el('p', { textContent: 'Microsoft 로그인 창이 열렸어요. 이메일과 비밀번호를 입력하세요.' }));
   try {
     state.accounts = await D.accounts.login();
     renderAccount(); loginIdle(); toast('로그인 완료!');
@@ -332,18 +333,18 @@ D.on('login:code', ({ code, url }) => {
     el('div', { className: 'code', textContent: code }), open);
   D.open(url);
 });
+D.on('login:status', (text) => $('#login-body').replaceChildren(el('p', { textContent: text })));
 $('#btn-account').onclick = openLogin;
 $('#login-close').onclick = () => { D.accounts.cancel(); $('#dlg-login').close(); };
 
 /* ---------------- 런처 설정 ---------------- */
 $('#btn-settings').onclick = async () => {
   const s = await D.settings.get();
-  $('#set-client').value = s.msClientId || '';
   $('#set-hide').checked = !!s.hideOnLaunch;
   $('#set-root').textContent = `데이터 폴더: ${state.info.root}`;
   $('#dlg-settings').showModal();
 };
-$('#set-save').onclick = () => guard(() => D.settings.set({ msClientId: $('#set-client').value.trim(), hideOnLaunch: $('#set-hide').checked }));
+$('#set-save').onclick = () => guard(() => D.settings.set({ hideOnLaunch: $('#set-hide').checked }));
 
 /* ---------------- 시작 ---------------- */
 (async () => {

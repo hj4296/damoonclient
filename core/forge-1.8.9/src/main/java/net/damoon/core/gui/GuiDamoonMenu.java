@@ -4,12 +4,13 @@ import net.damoon.core.Config;
 import net.damoon.core.DamoonCore;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraftforge.fml.common.Loader;
 
 import java.io.IOException;
 
 /** 오른쪽 Shift로 여는 Damoon 메뉴: 기능 켜기/끄기 + HUD 위치 편집 */
 public class GuiDamoonMenu extends GuiScreen {
-    private static final int EDIT = 100, DONE = 101;
+    private static final int EDIT = 100, DONE = 101, CAPES = 102;
     private final GuiScreen parent;
 
     public GuiDamoonMenu(GuiScreen parent) {
@@ -35,21 +36,42 @@ public class GuiDamoonMenu extends GuiScreen {
             this.buttonList.add(new GuiButton(i, x0 + (i % cols) * (bw + gap), y0 + (i / cols) * 24, bw, 20, label(mods[i])));
         }
         int by = y0 + ((mods.length + 1) / cols) * 24 + 10;
-        GuiButton edit = new GuiButton(EDIT, x0, by, bw, 20, "✥ HUD 위치 편집");
+        int totalW = cols * bw + gap, third = (totalW - 2 * gap) / 3;
+        GuiButton edit = new GuiButton(EDIT, x0, by, third, 20, "✥ HUD 위치 편집");
         edit.enabled = this.mc.thePlayer != null;
         this.buttonList.add(edit);
-        this.buttonList.add(new GuiButton(DONE, x0 + bw + gap, by, bw, 20, "완료"));
+        GuiButton capes = new GuiButton(CAPES, x0 + third + gap, by, third, 20, "✦ 망토");
+        capes.enabled = Loader.isModLoaded("allcapes");
+        this.buttonList.add(capes);
+        this.buttonList.add(new GuiButton(DONE, x0 + 2 * (third + gap), by, totalW - 2 * (third + gap), 20, "완료"));
     }
 
     @Override
     protected void actionPerformed(GuiButton b) throws IOException {
         if (b.id == EDIT) {
             this.mc.displayGuiScreen(new GuiHudEdit(this));
+        } else if (b.id == CAPES) {
+            GuiScreen s = capesScreen(this);
+            if (s != null) {
+                Config.save();
+                this.mc.displayGuiScreen(s);
+            }
         } else if (b.id == DONE) {
             close();
         } else if (b.id >= 0 && b.id < Config.MODULES.length) {
             Config.toggle(Config.MODULES[b.id][0]);
             b.displayString = label(Config.MODULES[b.id]);
+        }
+    }
+
+    /** "모든 망토" 모드(allcapes)가 있으면 그 화면을 열어 줌. 없으면 null */
+    static GuiScreen capesScreen(GuiScreen parent) {
+        if (!Loader.isModLoaded("allcapes")) return null;
+        try {
+            return (GuiScreen) Class.forName("net.damoon.capes.AllCapes").getMethod("screen", GuiScreen.class).invoke(null, parent);
+        } catch (Throwable t) {
+            DamoonCore.LOG.warn("망토 화면을 열지 못함", t);
+            return null;
         }
     }
 
@@ -72,6 +94,12 @@ public class GuiDamoonMenu extends GuiScreen {
         this.drawCenteredString(this.fontRendererObj, "줌: C (휠로 배율)  ·  메뉴: 오른쪽 Shift  ·  v" + DamoonCore.VERSION,
                 this.width / 2, y + 13, 0x8B93A7);
         super.drawScreen(mouseX, mouseY, partialTicks);
+        for (GuiButton b : this.buttonList) {
+            if (b.id == CAPES && !b.enabled && b.isMouseOver()) {
+                this.drawHoveringText(java.util.Arrays.asList("망토 모드(모든 망토)가 설치돼 있지 않아요.",
+                        "§7다문 런처로 실행하면 자동으로 설치돼요"), mouseX, mouseY);
+            }
+        }
     }
 
     @Override

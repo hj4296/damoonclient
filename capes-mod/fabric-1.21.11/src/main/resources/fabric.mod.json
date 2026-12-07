@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "allcapes",
+  "version": "${version}",
+  "name": "All Capes (모든 망토)",
+  "description": "마인크래프트 공식 망토를 전부 골라 입을 수 있는 모드. 이 모드나 다문 클라이언트를 쓰는 사람끼리는 서로의 망토가 보입니다.",
+  "authors": ["Damoon"],
+  "license": "MIT",
+  "icon": "assets/allcapes/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["net.damoon.capes.AllCapes"]
+  },
+  "mixins": ["allcapes.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "1.21.11",
+    "java": ">=21"
+  }
+}

@@ -1,11 +1,58 @@
 'use strict';
-// Microsoft 계정 로그인 (디바이스 코드 방식) → Xbox Live → XSTS → Minecraft
-// ※ 정품 계정이 있어야 실행됩니다. Azure 앱(client id) 등록이 필요합니다 (README 참고).
+// Microsoft 계정 로그인 → Xbox Live → XSTS → Minecraft
+// ※ 정품(자바 에디션) 계정이 있어야 실행됩니다.
+//
+// 기본 방식 (Azure 등록 필요 없음):
+//   런처가 Microsoft 공식 로그인 페이지(login.live.com)를 창으로 띄우고, 사용자가 거기서 아이디·비밀번호를 입력합니다.
+//   로그인이 끝나 리디렉션 주소로 돌아오는 순간 code만 받아 토큰으로 바꿉니다. 비밀번호는 Damoon 코드가 보지도, 저장하지도 않습니다.
+//   클라이언트 ID는 공식 마인크래프트 런처의 공개 ID(비밀값 없음)이며, 여러 오픈소스 런처가 같은 방식을 씁니다.
+// 개발자용 방식: 환경 변수 DAMOON_MS_CLIENT_ID 에 승인받은 Azure 앱 ID를 넣으면 기존 디바이스 코드 방식을 씁니다.
 const fs = require('fs');
 const { P } = require('./paths');
 
 const MS = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
 const SCOPE = 'XboxLive.signin offline_access';
+
+/* ---------- 기본 방식: Microsoft 로그인 창 ---------- */
+
+const LIVE = {
+  clientId: '00000000402b5328',
+  redirect: 'https://login.live.com/oauth20_desktop.srf',
+  scope: 'service::user.auth.xboxlive.com::MBI_SSL',
+};
+
+// 로그인 창에 띄울 주소
+function liveAuthorizeUrl() {
+  const q = new URLSearchParams({
+    client_id: LIVE.clientId, response_type: 'code', redirect_uri: LIVE.redirect, scope: LIVE.scope, prompt: 'select_account',
+  });
+  return `https://login.live.com/oauth20_authorize.srf?${q}`;
+}
+
+// 로그인 창이 이동한 주소가 로그인 결과인지 확인
+//   null: 아직 로그인 중 / { code } : 성공 / { error } : 실패·취소
+function parseLiveRedirect(url) {
+  if (typeof url !== 'string' || !url.startsWith(LIVE.redirect)) return null;
+  const u = new URL(url);
+  const code = u.searchParams.get('code');
+  if (code) return { code };
+  const err = u.searchParams.get('error');
+  if (err === 'access_denied') return { error: '로그인이 취소되었습니다.' };
+  return { error: u.searchParams.get('error_description') || err || '로그인 실패' };
+}
+
+async function liveToken(params) {
+  const r = await post('https://login.live.com/oauth20_token.srf', {
+    client_id: LIVE.clientId, redirect_uri: LIVE.redirect, scope: LIVE.scope, ...params,
+  }, true);
+  if (!r.ok) throw new Error(r.json.error_description || 'Microsoft 토큰 발급 실패');
+  return r.json; // { access_token, refresh_token, expires_in, ... }
+}
+const liveExchange = (code) => liveToken({ grant_type: 'authorization_code', code });
+async function liveRefresh(refreshToken) {
+  try { return await liveToken({ grant_type: 'refresh_token', refresh_token: refreshToken }); }
+  catch { throw new Error('세션이 만료되었습니다. 다시 로그인하세요.'); }
+}
 
 async function post(url, body, form = false) {
   const res = await fetch(url, {
@@ -58,11 +105,17 @@ const XSTS_ERRORS = {
   2148916238: '미성년자 계정입니다. 보호자가 가족 그룹에 추가해야 합니다.',
 };
 
-async function msToMinecraft(msAccessToken) {
-  const xbl = await post('https://user.auth.xboxlive.com/user/authenticate', {
-    Properties: { AuthMethod: 'RPS', SiteName: 'user.auth.xboxlive.com', RpsTicket: `d=${msAccessToken}` },
-    RelyingParty: 'http://auth.xboxlive.com', TokenType: 'JWT',
-  });
+// kind: 'live' (로그인 창) 또는 'azure' (디바이스 코드). 토큰 앞에 붙는 접두사가 다름
+async function msToMinecraft(msAccessToken, kind = 'azure') {
+  const prefixes = kind === 'live' ? ['t=', 'd='] : ['d='];
+  let xbl;
+  for (const pre of prefixes) {
+    xbl = await post('https://user.auth.xboxlive.com/user/authenticate', {
+      Properties: { AuthMethod: 'RPS', SiteName: 'user.auth.xboxlive.com', RpsTicket: `${pre}${msAccessToken}` },
+      RelyingParty: 'http://auth.xboxlive.com', TokenType: 'JWT',
+    });
+    if (xbl.ok) break;
+  }
   if (!xbl.ok) throw new Error('Xbox Live 인증 실패');
   const uhs = xbl.json.DisplayClaims.xui[0].uhs;
 
@@ -76,7 +129,10 @@ async function msToMinecraft(msAccessToken) {
   const mc = await post('https://api.minecraftservices.com/authentication/login_with_xbox', {
     identityToken: `XBL3.0 x=${uhs};${xsts.json.Token}`,
   });
-  if (!mc.ok) throw new Error('Minecraft 서비스 인증 실패 (Client ID가 Minecraft API 사용 승인을 받았는지 확인)');
+  if (!mc.ok) {
+    throw new Error(kind === 'live' ? 'Minecraft 서비스 인증 실패. 잠시 후 다시 시도하세요.'
+      : 'Minecraft 서비스 인증 실패 (Client ID가 Minecraft API 사용 승인을 받았는지 확인)');
+  }
 
   const prof = await fetch('https://api.minecraftservices.com/minecraft/profile', {
     headers: { Authorization: `Bearer ${mc.json.access_token}` },
@@ -110,12 +166,17 @@ function save(data, crypt) {
   fs.writeFileSync(P.accounts, JSON.stringify(out, null, 2), { mode: 0o600 });
 }
 
-// 실행 직전: 토큰이 만료됐으면 갱신
+// 실행 직전: 토큰이 만료됐으면 갱신 (계정마다 로그인한 방식대로)
 async function ensureFresh(account, clientId) {
   if (account.accessToken && account.expiresAt > Date.now() + 60_000) return account;
-  const ms = await refreshMs(clientId, account.refreshToken);
-  const mc = await msToMinecraft(ms.access_token);
+  const live = account.authType === 'live';
+  if (!live && !clientId) throw new Error('세션이 만료되었습니다. 계정을 로그아웃한 뒤 다시 로그인하세요.');
+  const ms = live ? await liveRefresh(account.refreshToken) : await refreshMs(clientId, account.refreshToken);
+  const mc = await msToMinecraft(ms.access_token, live ? 'live' : 'azure');
   return { ...account, ...mc, refreshToken: ms.refresh_token || account.refreshToken };
 }
 
-module.exports = { startDeviceLogin, pollDeviceLogin, msToMinecraft, ensureFresh, load, save };
+module.exports = {
+  liveAuthorizeUrl, parseLiveRedirect, liveExchange, liveRefresh, LIVE,
+  startDeviceLogin, pollDeviceLogin, msToMinecraft, ensureFresh, load, save,
+};

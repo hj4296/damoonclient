@@ -96,6 +96,7 @@
             <label>자바 경로 <input name="javaPath" placeholder="비워두면 자동 설치된 자바 사용"></label>
             <label class="check"><input type="checkbox" name="optimize"> 첫 실행 때 최적화 모드 자동 설치</label>
             <label class="check" id="core-row"><input type="checkbox" name="damoonCore"> ✦ Damoon Core 사용 (메인 메뉴 · HUD · 줌 · 풀브라이트 · 오른쪽 Shift 메뉴)</label>
+            <label class="check" id="capes-row"><input type="checkbox" name="capes"> ✦ 모든 망토 사용 (공식 망토 50종 골라 입기 · 이 기능을 쓰는 다른 사람에게도 보임 · 게임에서 J)</label>
             <div class="row gap">
               <button type="submit" class="primary">저장</button>
               <button type="button" id="btn-verify">파일 검증 후 실행</button>
@@ -139,7 +140,7 @@
       <h2>Microsoft 로그인</h2>
       <div id="login-body"><p>코드를 받는 중…</p></div>
       <div class="accounts" id="acc-list"></div>
-      <p class="hint">Client ID가 없나요? 로그인 없이 <b>공식 런처로 플레이</b>를 쓰면 공식 마인크래프트 런처의 계정으로 실행됩니다.</p>
+      <p class="hint">Microsoft 공식 로그인 창에 <b>이메일과 비밀번호</b>만 입력하면 돼요. 비밀번호는 Microsoft 창에만 입력되고 Damoon은 보거나 저장하지 않아요. (마인크래프트 자바 에디션을 산 계정이어야 해요)</p>
       <div class="row gap end"><button id="login-close">닫기</button></div>
     </div>
   </dialog>
@@ -148,9 +149,6 @@
   <dialog id="dlg-settings">
     <form method="dialog" class="dlg">
       <h2>런처 설정</h2>
-      <label>Microsoft Azure Client ID
-        <input id="set-client" placeholder="00000000-0000-0000-0000-000000000000">
-        <small>로그인에 필요합니다. 발급 방법은 README를 참고하세요.</small></label>
       <label class="check"><input type="checkbox" id="set-hide"> 게임 실행 시 런처 최소화</label>
       <p class="hint" id="set-root"></p>
       <div class="row gap end"><button value="cancel">취소</button><button id="set-save" class="primary" value="ok">저장</button></div>

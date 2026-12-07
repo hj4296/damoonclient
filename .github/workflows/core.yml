@@ -1,4 +1,4 @@
-# Damoon Core(게임 안 기능 모드) 빌드 + 가상 화면 실행 테스트
+# Damoon Core(게임 안 기능 모드) + 모든 망토 빌드 + 가상 화면 실행 테스트
 # 결과(빌드 로그, 게임 로그, 스크린샷)는 ci/<타깃> 브랜치에 올라갑니다.
 name: Build Damoon Core
 
@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore: ['**.md', 'core/probe-1.21.11/**', '.github/workflows/probe.yml']
+    paths-ignore: ['**.md', 'core/probe-1.21.11/**', '.github/workflows/probe.yml', 'server/**', 'tools/**']
   workflow_dispatch:
 
 permissions:
@@ -171,9 +171,56 @@ jobs:
         with:
           files: dist-core/*.jar
 
+  # 모든 망토 (capes-mod/): 따로 쓰는 모드 + 다문 런처가 자동 설치
+  capes:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: fabric-1.21.11
+            gradle: 9.2.1
+            java: '21'
+          - target: fabric-1.21.1
+            gradle: 8.14.3
+            java: '21'
+          - target: forge-1.8.9
+            gradle: 7.6.4
+            java: |
+              8
+              17
+    defaults:
+      run:
+        working-directory: capes-mod/${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - name: 빌드
+        run: |
+          set -o pipefail
+          gradle build --no-daemon --stacktrace 2>&1 | tee build.log
+      - name: 배포용 jar 준비
+        run: |
+          mkdir -p ../../dist-core
+          cp $(ls build/libs/*.jar | grep -v -- '-sources\|-dev' | head -1) ../../dist-core/allcapes-${{ matrix.target }}.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: allcapes-${{ matrix.target }}
+          path: dist-core/*.jar
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-core/*.jar
+
   # 실제 사용자처럼: Damoon 런처 코드로 버전·로더를 설치하고 빌드된 Damoon Core를 넣어 실행
   e2e:
-    needs: [fabric-1_21_1, fabric-1_21_11, forge-1_8_9]
+    needs: [fabric-1_21_1, fabric-1_21_11, forge-1_8_9, capes]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     strategy:
@@ -185,16 +232,19 @@ jobs:
             mc: '1.8.9'
             mode: forge
             jar: dist-core/damoon-core-forge-1.8.9.jar
+            capes: dist-core/allcapes-forge-1.8.9.jar
           - name: fabric-1.21.1
             loader: fabric
             mc: '1.21.1'
             mode: fabric
             jar: dist-core/damoon-core-fabric-1.21.1.jar
+            capes: dist-core/allcapes-fabric-1.21.1.jar
           - name: fabric-1.21.11
             loader: fabric
             mc: '1.21.11'
             mode: fabric17
             jar: dist-core/damoon-core-fabric-1.21.11.jar
+            capes: dist-core/allcapes-fabric-1.21.11.jar
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -207,9 +257,15 @@ jobs:
           pattern: damoon-core-*
           path: dist-core
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: allcapes-*
+          path: dist-core
+          merge-multiple: true
       - name: 런처 코드로 설치·실행 + 스크린샷
         env:
-          LAUNCH: node test/e2e-launch.js ${{ matrix.loader }} ${{ matrix.mc }} ${{ matrix.jar }}
+          LAUNCH: node test/e2e-launch.js ${{ matrix.loader }} ${{ matrix.mc }} ${{ matrix.jar }} ${{ matrix.capes }}
         run: bash core/ci-smoke.sh ${{ matrix.mode }}
       - name: 결과 올리기 (ci/e2e-${{ matrix.name }})
         if: always()

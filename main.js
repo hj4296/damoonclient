@@ -14,13 +14,51 @@ const os = require('os');
 let win;
 const running = new Map(); // instanceId → child process
 let loginCancelled = false;
+let loginWin = null; // Microsoft 로그인 창
 
 /* ---------- 설정 / 계정 ---------- */
 function readSettings() {
   try { return JSON.parse(fs.readFileSync(P.settings, 'utf8')); } catch { return {}; }
 }
 function writeSettings(s) { ensureDir(P.root); fs.writeFileSync(P.settings, JSON.stringify(s, null, 2)); }
-function clientId() { return readSettings().msClientId || process.env.DAMOON_MS_CLIENT_ID || ''; }
+// 개발자용: 승인받은 Azure 앱 ID가 환경 변수에 있으면 디바이스 코드 방식으로 로그인
+function loginClientId() { return process.env.DAMOON_MS_CLIENT_ID || ''; }
+// 예전(디바이스 코드 방식)에 로그인한 계정의 토큰 갱신용
+function clientId() { return process.env.DAMOON_MS_CLIENT_ID || readSettings().msClientId || ''; }
+
+/* ---------- Microsoft 로그인 창 (아이디·비밀번호는 Microsoft 페이지에만 입력) ---------- */
+function liveLoginWindow() {
+  return new Promise((resolve, reject) => {
+    if (loginWin && !loginWin.isDestroyed()) loginWin.close();
+    const w = new BrowserWindow({
+      parent: win, modal: true, width: 520, height: 700, title: 'Microsoft 로그인',
+      autoHideMenuBar: true, backgroundColor: '#ffffff',
+      // 메모리 전용 세션: 로그인 쿠키를 디스크에 남기지 않음 (다른 계정 추가도 쉬움)
+      webPreferences: { partition: 'damoon-login', contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    loginWin = w;
+    let finished = false;
+    const finish = (result) => {
+      if (finished) return;
+      finished = true;
+      if (!w.isDestroyed()) w.close();
+      if (result.code) resolve(result.code); else reject(new Error(result.error));
+    };
+    const check = (e, url) => {
+      const r = auth.parseLiveRedirect(url);
+      if (!r) return;
+      if (e && e.preventDefault) e.preventDefault();
+      finish(r);
+    };
+    w.webContents.on('will-redirect', check);
+    w.webContents.on('will-navigate', check);
+    w.webContents.on('did-navigate', check);
+    w.webContents.on('did-fail-load', (_e, _c, _d, url) => check(null, url));
+    w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+    w.on('closed', () => { if (loginWin === w) loginWin = null; finish({ error: '로그인 창을 닫았습니다.' }); });
+    w.loadURL(auth.liveAuthorizeUrl()).catch(() => {}); // 리디렉션을 막으면 로드가 '중단'으로 끝나는 것은 정상
+  });
+}
 
 const crypt = {
   encrypt: s => safeStorage.isEncryptionAvailable() ? 'enc:' + safeStorage.encryptString(s).toString('base64') : 'b64:' + Buffer.from(s).toString('base64'),
@@ -91,18 +129,30 @@ handle('accounts:remove', (uuid) => {
 });
 handle('accounts:login', async () => {
   loginCancelled = false;
-  const cid = clientId();
-  const dc = await auth.startDeviceLogin(cid);
-  send('login:code', { code: dc.user_code, url: dc.verification_uri });
-  const ms = await auth.pollDeviceLogin(cid, dc, () => loginCancelled);
-  const mc = await auth.msToMinecraft(ms.access_token);
+  const cid = loginClientId();
+  let ms, kind;
+  if (cid) {
+    const dc = await auth.startDeviceLogin(cid);
+    send('login:code', { code: dc.user_code, url: dc.verification_uri });
+    ms = await auth.pollDeviceLogin(cid, dc, () => loginCancelled);
+    kind = 'azure';
+  } else {
+    const code = await liveLoginWindow();
+    send('login:status', '마인크래프트 계정을 확인하는 중…');
+    ms = await auth.liveExchange(code);
+    kind = 'live';
+  }
+  const mc = await auth.msToMinecraft(ms.access_token, kind);
   const d = accountsData();
-  d.accounts = [...d.accounts.filter(a => a.uuid !== mc.uuid), { ...mc, refreshToken: ms.refresh_token }];
+  d.accounts = [...d.accounts.filter(a => a.uuid !== mc.uuid), { ...mc, refreshToken: ms.refresh_token, authType: kind }];
   d.selected = mc.uuid;
   auth.save(d, crypt);
   return publicAccounts();
 });
-handle('accounts:cancelLogin', () => { loginCancelled = true; });
+handle('accounts:cancelLogin', () => {
+  loginCancelled = true;
+  if (loginWin && !loginWin.isDestroyed()) loginWin.close();
+});
 handle('shell:open', (url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
 
 handle('game:play', async (id, opts = {}) => {
