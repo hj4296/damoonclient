@@ -6,7 +6,23 @@
   "client": [
     "GameRendererMixin",
     "MouseHandlerMixin",
-    "OptionInstanceAccessor"
+    "OptionInstanceAccessor",
+    "ItemInHandRendererMixin",
+    "EntityMixin",
+    "CameraMixin",
+    "GuiMixin",
+    "ScreenEffectRendererMixin",
+    "MultiPlayerGameModeMixin",
+    "EntityRenderDispatcherMixin",
+    "EntityRendererMixin",
+    "ParticleAccessor",
+    "ParticleEngineMixin",
+    "BlockEntityRenderDispatcherMixin",
+    "MinecraftMixin",
+    "PlayerInfoMixin",
+    "IntegratedServerMixin",
+    "LanServerListMixin",
+    "ClientHandshakeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

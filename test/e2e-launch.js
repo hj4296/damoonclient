@@ -1,7 +1,8 @@
 'use strict';
 // CI 전용 끝-끝 테스트: Damoon 런처 코드로 실제 버전·로더를 설치하고 게임을 실행합니다.
 // 사용법: node test/e2e-launch.js <loader> <mc> [damoon-core.jar] [allcapes.jar]
-// ※ 테스트용 오프라인 이름으로 싱글플레이만 확인합니다 (CI 가상 머신 전용, 배포용 기능 아님).
+// ※ 테스트용 이름으로 싱글플레이만 확인합니다 (CI 가상 머신 전용).
+//   E2E_OFFLINE=<닉네임> 이면 런처의 오프라인 계정으로 실행, E2E_SKIN=<png> 이면 그 스킨을 입힘
 const fs = require('fs');
 const path = require('path');
 
@@ -12,6 +13,7 @@ const versions = require('../src/core/versions');
 const mods = require('../src/core/mods');
 const { installVersion } = require('../src/core/install');
 const { buildArgs, launch, redact } = require('../src/core/launch');
+const auth = require('../src/core/auth');
 
 const [loader, mc, coreJar, capesJar] = process.argv.slice(2);
 const log = s => process.stdout.write(s.endsWith('\n') ? s : s + '\n');
@@ -41,7 +43,9 @@ const progress = p => {
   const installed = await installVersion(version, gameDir, progress);
   const args = buildArgs({
     version, install: installed, gameDir, memoryMb: 3072,
-    account: { name: 'DamoonCI', uuid: '00000000000000000000000000000000', accessToken: '0', xuid: '0' },
+    account: process.env.E2E_OFFLINE
+      ? { ...auth.offlineAccount(process.env.E2E_OFFLINE), skinFile: process.env.E2E_SKIN || null, skinModel: process.env.E2E_SKIN_MODEL || 'classic' }
+      : { name: 'DamoonCI', uuid: '00000000000000000000000000000000', accessToken: '0', xuid: '0' },
   });
   log(`LOGFILE=${path.join(gameDir, 'logs', 'latest.log')}`);
   fs.writeFileSync(path.resolve('e2e-logfile.txt'), path.join(gameDir, 'logs', 'latest.log'));

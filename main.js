@@ -7,6 +7,7 @@ const versions = require('./src/core/versions');
 const instances = require('./src/core/instances');
 const mods = require('./src/core/mods');
 const auth = require('./src/core/auth');
+const skins = require('./src/core/skins');
 const official = require('./src/core/official');
 const { recommendedMemory } = require('./src/core/optimize');
 const os = require('os');
@@ -68,7 +69,24 @@ let accounts = null;
 function accountsData() { if (!accounts) accounts = auth.load(crypt); return accounts; }
 function publicAccounts() {
   const d = accountsData();
-  return { selected: d.selected, accounts: d.accounts.map(a => ({ uuid: a.uuid, name: a.name })) };
+  return {
+    selected: d.selected,
+    // 정품 계정으로 한 번이라도 로그인했는지 (오프라인 계정은 그 뒤에만 만들 수 있음)
+    ownerVerified: ownerVerified(),
+    accounts: d.accounts.map(a => ({
+      uuid: a.uuid, name: a.name, type: auth.isOffline(a) ? 'offline' : 'microsoft',
+      skinModel: a.skinModel === 'slim' ? 'slim' : 'classic', hasSkin: auth.isOffline(a) && skins.has(a.uuid),
+    })),
+  };
+}
+function ownerVerified() {
+  return !!readSettings().ownerVerified || accountsData().accounts.some(a => !auth.isOffline(a));
+}
+function offlineOf(uuid) {
+  const a = accountsData().accounts.find(x => x.uuid === uuid);
+  if (!a) throw new Error('계정을 찾을 수 없어요.');
+  if (!auth.isOffline(a)) throw new Error('스킨 올리기는 오프라인 계정만 할 수 있어요. Microsoft 계정 스킨은 마인크래프트 공식 사이트에서 바꿔 주세요.');
+  return a;
 }
 
 /* ---------- 창 ---------- */
@@ -123,6 +141,7 @@ handle('accounts:list', () => publicAccounts());
 handle('accounts:select', (uuid) => { const d = accountsData(); d.selected = uuid; auth.save(d, crypt); return publicAccounts(); });
 handle('accounts:remove', (uuid) => {
   const d = accountsData();
+  if (auth.isOffline(d.accounts.find(a => a.uuid === uuid))) skins.remove(uuid);
   d.accounts = d.accounts.filter(a => a.uuid !== uuid);
   if (d.selected === uuid) d.selected = d.accounts[0]?.uuid || null;
   auth.save(d, crypt); return publicAccounts();
@@ -147,8 +166,30 @@ handle('accounts:login', async () => {
   d.accounts = [...d.accounts.filter(a => a.uuid !== mc.uuid), { ...mc, refreshToken: ms.refresh_token, authType: kind }];
   d.selected = mc.uuid;
   auth.save(d, crypt);
+  if (!readSettings().ownerVerified) writeSettings({ ...readSettings(), ownerVerified: true });
   return publicAccounts();
 });
+// 오프라인 계정 추가 (닉네임만)
+handle('accounts:addOffline', (name) => {
+  if (!ownerVerified()) throw new Error('오프라인 계정은 마인크래프트를 산 Microsoft 계정으로 한 번 로그인한 뒤에 만들 수 있어요.');
+  const acc = auth.offlineAccount(name);
+  const d = accountsData();
+  const old = d.accounts.find(a => a.uuid === acc.uuid);
+  d.accounts = [...d.accounts.filter(a => a.uuid !== acc.uuid), old ? { ...acc, skinModel: old.skinModel || 'classic' } : acc];
+  d.selected = acc.uuid;
+  auth.save(d, crypt);
+  return publicAccounts();
+});
+// 오프라인 계정 스킨: dataUrl = 64x64 PNG data URL / null = 기본 스킨으로 / false = 그대로, model = classic | slim
+handle('accounts:setSkin', (uuid, dataUrl, model) => {
+  const a = offlineOf(uuid);
+  if (dataUrl === null) skins.remove(uuid);
+  else if (typeof dataUrl === 'string') skins.save(uuid, dataUrl); // false 면 그림은 그대로 (팔 모양만 바꿈)
+  if (model === 'slim' || model === 'classic') a.skinModel = model;
+  auth.save(accountsData(), crypt);
+  return publicAccounts();
+});
+handle('accounts:skin', (uuid) => skins.read(uuid));
 handle('accounts:cancelLogin', () => {
   loginCancelled = true;
   if (loginWin && !loginWin.isDestroyed()) loginWin.close();
@@ -159,10 +200,15 @@ handle('game:play', async (id, opts = {}) => {
   if (running.has(id)) throw new Error('이미 실행 중입니다.');
   const d = accountsData();
   let acc = d.accounts.find(a => a.uuid === d.selected);
-  if (!acc) throw new Error('먼저 Microsoft 계정으로 로그인하세요.');
-  acc = await auth.ensureFresh(acc, clientId());
-  d.accounts = d.accounts.map(a => a.uuid === acc.uuid ? acc : a);
-  auth.save(d, crypt);
+  if (!acc) throw new Error('먼저 오른쪽 위에서 계정을 추가하세요.');
+  if (auth.isOffline(acc)) {
+    if (!instances.offlinePlayable(instances.get(id))) throw new Error(instances.OFFLINE_NEEDS_CORE);
+    acc = { ...acc, accessToken: '0', skinFile: skins.has(acc.uuid) ? P.skin(acc.uuid) : null };
+  } else {
+    acc = await auth.ensureFresh(acc, clientId());
+    d.accounts = d.accounts.map(a => a.uuid === acc.uuid ? acc : a);
+    auth.save(d, crypt);
+  }
 
   running.set(id, null);
   send('game:state', { id, state: 'preparing' });

@@ -119,6 +119,68 @@ t('1.8.9 실행 인자', () => {
   assert.ok(!args.join(' ').includes('${'), '치환 안 된 변수 없음');
 });
 
+t('오프라인 계정: 닉네임 검사, 정품 서버와 같은 UUID', () => {
+  // 마인크래프트 서버가 오프라인 플레이어 'Notch'에게 주는 UUID와 같아야 함
+  assert.strictEqual(auth.offlineUuid('Notch'), 'b50ad385829d3141a2167e7d7539ba7f');
+  const a = auth.offlineAccount('  Steve_12 ');
+  assert.strictEqual(a.name, 'Steve_12');
+  assert.strictEqual(a.type, 'offline');
+  assert.strictEqual(a.uuid[12], '3', 'UUID 버전 3 (정품 계정은 4)');
+  assert.ok(auth.isOffline(a) && !auth.isOffline({ uuid: 'x' }));
+  for (const bad of ['', 'ab', 'a'.repeat(17), '한글이름', 'bad name', 'x-y']) assert.throws(() => auth.offlineAccount(bad), bad);
+  assert.ok(auth.checkOfflineName('abc') && auth.checkOfflineName('A_1234567890_bcd'));
+});
+
+t('오프라인 스킨: 64x64 PNG만 받음', () => {
+  const skins = require('../src/core/skins');
+  const png = (w, h) => {
+    const b = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+    b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'ascii'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20);
+    return 'data:image/png;base64,' + b.toString('base64');
+  };
+  assert.deepStrictEqual(skins.pngSize(skins.parseSkin(png(64, 64))), { width: 64, height: 64 });
+  assert.throws(() => skins.parseSkin(png(64, 32)), /64x64/);
+  assert.throws(() => skins.parseSkin(png(128, 128)), /64x64/);
+  assert.throws(() => skins.parseSkin('data:image/jpeg;base64,AAAA'), /PNG/);
+  assert.throws(() => skins.parseSkin('data:image/png;base64,' + Buffer.from('hello world, not a png').toString('base64')), /PNG/);
+  const u = auth.offlineUuid('Skinny');
+  skins.save(u, png(64, 64));
+  assert.ok(skins.has(u) && P.skin(u).startsWith(P.skins));
+  assert.ok(skins.read(u).startsWith('data:image/png;base64,'));
+  skins.remove(u);
+  assert.ok(!skins.has(u) && skins.read(u) === null);
+  assert.ok(!P.skin('../../etc/passwd').includes('..'), '경로 밖으로 못 나감');
+});
+
+t('오프라인 계정 실행 인자: 체험판 아님, 다문 코어에 알림', () => {
+  const acc = { ...auth.offlineAccount('Damoon'), skinFile: '/s/x.png', skinModel: 'slim' };
+  const args = buildArgs({
+    version: { ...v189, baseVersion: '1.8.9' },
+    install: { classpath: ['/a.jar'], nativesDir: '/n', assets: { assetsRoot: '/as', virtualDir: '/as' }, loggingArg: null },
+    account: acc, gameDir: '/g', memoryMb: 2048,
+  });
+  assert.strictEqual(args[args.indexOf('--accessToken') + 1], '0');
+  assert.strictEqual(args[args.indexOf('--userType') + 1], 'legacy');
+  assert.strictEqual(args[args.indexOf('--uuid') + 1], acc.uuid);
+  assert.ok(args.includes('-Ddamoon.offline=true'));
+  assert.ok(args.includes('-Ddamoon.skin=/s/x.png') && args.includes('-Ddamoon.skin.model=slim'));
+  assert.ok(!args.includes('--demo'), '시간 제한(체험판) 없음');
+  assert.ok(args.indexOf('-Ddamoon.offline=true') < args.indexOf('net.minecraft.client.main.Main'), 'JVM 인자 자리');
+  // 정품 계정에는 붙지 않음
+  const msa = buildArgs({
+    version: { ...v189, baseVersion: '1.8.9' },
+    install: { classpath: ['/a.jar'], nativesDir: '/n', assets: { assetsRoot: '/as', virtualDir: '/as' }, loggingArg: null },
+    account: { name: 'Damoon', uuid: 'u', accessToken: 'TOKEN' }, gameDir: '/g', memoryMb: 2048,
+  });
+  assert.ok(!msa.some(a => a.startsWith('-Ddamoon.offline')));
+  // 다문 코어가 들어가는 인스턴스에서만
+  assert.ok(instances.offlinePlayable({ loader: 'forge', mc: '1.8.9' }));
+  assert.ok(instances.offlinePlayable({ loader: 'fabric', mc: '1.21.11' }));
+  assert.ok(!instances.offlinePlayable({ loader: 'fabric', mc: '1.21.11', damoonCore: false }));
+  assert.ok(!instances.offlinePlayable({ loader: 'vanilla', mc: '1.20.4' }));
+});
+
 // 26.3 스타일 (arguments 객체 + natives 분류자 라이브러리)
 const v263 = {
   id: '26.3', mainClass: 'net.minecraft.client.main.Main', assetIndex: { id: '30' }, javaVersion: { component: 'java-runtime-epsilon', majorVersion: 25 },

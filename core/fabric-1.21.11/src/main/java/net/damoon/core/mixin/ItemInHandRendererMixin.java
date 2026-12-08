@@ -2,7 +2,7 @@ package net.damoon.core.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.damoon.core.Config;
+import net.damoon.core.common.Cfg;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -36,14 +36,14 @@ public abstract class ItemInHandRendererMixin {
     @Redirect(method = "tick", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;getItemSwapScale(F)F"))
     private float damoon$oldSwing(LocalPlayer player, float partialTick) {
-        return Config.on("oldswing") ? 1.0F : player.getItemSwapScale(partialTick);
+        return Cfg.onAnd("oldanim", "swing") ? 1.0F : player.getItemSwapScale(partialTick);
     }
 
     @Inject(method = "renderArmWithItem", at = @At("HEAD"))
     private void damoon$checkBlocking(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                       ItemStack stack, float equip, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
-        damoon$blocking = Config.on("oldblock") && hand == InteractionHand.MAIN_HAND && mc.screen == null
+        damoon$blocking = Cfg.onAnd("oldanim", "block") && hand == InteractionHand.MAIN_HAND && mc.screen == null
                 && stack.is(ItemTags.SWORDS) && mc.options.keyUse.isDown() && !player.isUsingItem();
     }
 
@@ -55,7 +55,7 @@ public abstract class ItemInHandRendererMixin {
     @Redirect(method = "renderArmWithItem", at = @At(value = "INVOKE", ordinal = 2,
             target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;swingArm(FLcom/mojang/blaze3d/vertex/PoseStack;ILnet/minecraft/world/entity/HumanoidArm;)V"))
     private void damoon$blockHitSwing(ItemInHandRenderer self, float swing, PoseStack pose, int side, HumanoidArm arm) {
-        if (!damoon$blocking) {
+        if (!damoon$blocking || !Cfg.flag("oldanim", "blockhit")) {
             this.swingArm(swing, pose, side, arm);
             return;
         }

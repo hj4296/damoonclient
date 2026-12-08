@@ -149,7 +149,34 @@ dialog::backdrop { background: rgba(5, 6, 10, .7); }
 .accounts { display: grid; gap: 6px; }
 .acc-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bg); border-radius: 8px; }
 .acc-row img { width: 24px; height: 24px; border-radius: 4px; image-rendering: pixelated; }
-.acc-row span { flex: 1; }
+.acc-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-row button { padding: 5px 10px; font-size: 12px; }
+.acc-row .kind { font-style: normal; flex: none; font-size: 11px; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--dim); }
+.acc-row .kind.offline { color: #9fc2ff; border-color: #2c3d5e; background: #151d2c; }
+
+/* Microsoft / 오프라인 고르기 */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--bg); border-radius: 10px; }
+.seg button { border: none; background: none; color: var(--dim); padding: 8px; border-radius: 7px; }
+.seg button.on { background: var(--panel-2); color: var(--text); box-shadow: 0 0 0 1px var(--line); font-weight: 700; }
+.off-form { display: grid; gap: 10px; }
+.off-form .row input { padding: 9px 12px; }
+.rules { list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 6px; background: var(--bg); border-radius: 10px; font-size: 12px; color: #c5cbda; }
+.rules li { display: flex; gap: 8px; align-items: baseline; }
+.rules li::before { content: "✓"; flex: none; width: 14px; color: var(--ok); font-weight: 800; }
+.rules li.no::before { content: "✕"; color: var(--bad); }
+.rules li.info::before { content: "•"; color: var(--moon); }
+.notice { padding: 12px 14px; border-radius: 10px; background: #2a2210; border: 1px solid #5a4620; color: #f0d79c; font-size: 13px; line-height: 1.5; }
+
+/* 스킨 */
+.skin-edit { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+.skin-drop { position: relative; display: flex; gap: 14px; padding: 16px 18px; border-radius: 12px; border: 1px dashed var(--line);
+  background: radial-gradient(circle at 50% 30%, #252c3d, #10131a 75%); min-height: 224px; align-items: center; }
+.skin-drop.over { border-color: var(--moon); }
+.skin-drop canvas { width: 80px; height: 160px; image-rendering: pixelated; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.skin-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--dim); font-size: 13px; }
+.skin-side { display: grid; gap: 10px; align-content: start; }
+.dlg h2 small { color: var(--dim); font-size: 13px; font-weight: 400; margin-left: 6px; }
+.head-ph { display: inline-grid; place-items: center; background: #2c3d5e; color: #cfe0ff; font-weight: 800; }
 
 .toast {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line);

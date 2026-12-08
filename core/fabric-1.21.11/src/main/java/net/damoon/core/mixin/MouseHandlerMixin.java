@@ -1,7 +1,7 @@
 package net.damoon.core.mixin;
 
-import net.damoon.core.Cps;
 import net.damoon.core.Zoom;
+import net.damoon.core.common.Cps;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.input.MouseButtonInfo;
 import org.spongepowered.asm.mixin.Mixin;

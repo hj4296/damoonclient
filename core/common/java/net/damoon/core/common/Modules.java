@@ -1,0 +1,139 @@
+package net.damoon.core.common;
+
+import net.damoon.core.common.Module.Category;
+import net.damoon.core.common.ui.Icons;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** 다문 클라이언트의 모든 모드 (메뉴에 나오는 순서) */
+public final class Modules {
+    private static final List<Module> ALL = new ArrayList<Module>();
+
+    private Modules() {}
+
+    private static Module hud(String id, String name, String desc, String[] icon, boolean def) {
+        Module m = new Module(id, name, desc, Category.HUD, icon, def, true);
+        ALL.add(m);
+        return m;
+    }
+
+    private static Module mod(String id, String name, String desc, Category c, String[] icon, boolean def) {
+        Module m = new Module(id, name, desc, c, icon, def, false);
+        ALL.add(m);
+        return m;
+    }
+
+    static {
+        // ---------- 전투 (맨 앞: 1.7 애니메이션은 필수) ----------
+        mod("oldanim", "1.7 애니메이션", "1.7 시절 칼 막기·블록히트·휘두르기 모션", Category.COMBAT, Icons.SWORD, true)
+                .recommended()
+                .add(Setting.bool("block", "칼 막기 (우클릭)", true).only("!1.8.9"))
+                .add(Setting.bool("blockhit", "블록히트 (막으며 휘두르기)", true))
+                .add(Setting.bool("swing", "공격 쿨다운 모션 없애기", true).only("!1.8.9"))
+                .add(Setting.bool("armorred", "맞으면 갑옷도 빨갛게", true).only("1.8.9"))
+                .add(Setting.bool("usingswing", "먹는 중·활 당기는 중에도 휘두르기 보이기", true).only("1.8.9"));
+        mod("crosshair", "십자선 꾸미기", "모양·색·크기를 바꾼 나만의 십자선", Category.COMBAT, Icons.CROSSHAIR, false)
+                .add(Setting.choice("shape", "모양", 0, "십자", "점", "원", "십자 + 점", "T자"))
+                .add(Setting.color("color", "색", 0))
+                .add(Setting.slider("size", "크기", 2, 12, 1, 5, ""))
+                .add(Setting.slider("gap", "가운데 간격", 0, 6, 1, 2, ""))
+                .add(Setting.slider("thick", "두께", 1, 3, 1, 1, ""))
+                .add(Setting.bool("outline", "검은 테두리", true));
+
+        // ---------- 화면 표시 (HUD) ----------
+        hud("fps", "FPS 표시", "1초에 그리는 화면 수", Icons.BARS, true);
+        hud("cps", "CPS 표시", "1초 동안 누른 클릭 수 (왼쪽 | 오른쪽)", Icons.MOUSE, true);
+        hud("ping", "핑 표시", "서버와 주고받는 데 걸리는 시간", Icons.SIGNAL, true);
+        hud("coords", "좌표·방향", "XYZ 좌표와 바라보는 방향", Icons.PIN, true)
+                .add(Setting.bool("direction", "방향 줄 보기", true));
+        hud("keystrokes", "키스트로크", "누르는 키를 화면에 보여 줘요", Icons.KEYS, true)
+                .add(Setting.bool("mouse", "마우스 버튼 + CPS", true))
+                .add(Setting.bool("space", "스페이스바", true));
+        hud("armor", "갑옷 상태", "입은 갑옷과 남은 내구도", Icons.ARMOR, true)
+                .add(Setting.choice("layout", "배치", 0, "세로", "가로"));
+        hud("potions", "포션 효과", "걸린 효과와 남은 시간", Icons.POTION, true);
+        hud("clock", "시계", "지금 시각", Icons.CLOCK, false)
+                .add(Setting.bool("h24", "24시간제", true))
+                .add(Setting.bool("seconds", "초까지 보기", false));
+        hud("speed", "이동 속도", "1초에 움직인 블록 수", Icons.SPEED, false);
+        hud("memory", "메모리", "게임이 쓰고 있는 메모리", Icons.CHIP, false);
+        hud("server", "서버 주소", "지금 접속한 서버", Icons.GLOBE, false);
+        hud("compass", "나침반 띠", "화면 위에 방위를 띠로 보여 줘요", Icons.COMPASS, false);
+        hud("reach", "리치 표시", "마지막으로 때린 상대까지의 거리", Icons.RULER, false);
+        hud("combo", "콤보", "맞지 않고 연속으로 때린 횟수", Icons.COMBO, false);
+        hud("target", "상대 정보", "때린 상대의 이름과 체력", Icons.TARGET, false);
+
+        // ---------- 화면 효과 ----------
+        mod("zoom", "줌", "누르고 있으면 확대, 휠로 배율 조절", Category.VISUAL, Icons.ZOOM, true).key("C")
+                .add(Setting.bool("smooth", "부드러운 카메라", true))
+                .add(Setting.bool("scroll", "휠로 배율 조절", true));
+        mod("freelook", "자유 시점", "누르는 동안 몸은 그대로 두고 주변 둘러보기", Category.VISUAL, Icons.EYE, true).key("왼쪽 Alt")
+                .add(Setting.bool("third", "3인칭으로 보기", true));
+        mod("fullbright", "풀브라이트", "어두운 곳도 대낮처럼 환하게", Category.VISUAL, Icons.SUN, false);
+        mod("lowfire", "낮은 불꽃", "불이 붙었을 때 화면을 가리는 불꽃을 낮게", Category.VISUAL, Icons.FLAME, true)
+                .add(Setting.slider("height", "내리는 정도", 0.1, 0.5, 0.05, 0.3, ""));
+        mod("nohurtcam", "흔들림 없애기", "맞을 때 화면이 흔들리지 않게", Category.VISUAL, Icons.CAMERA, false);
+
+        // ---------- 편의 ----------
+        mod("togglesprint", "항상 달리기", "달리기 키를 누르지 않아도 계속 달려요", Category.UTIL, Icons.RUN, false);
+        mod("togglesneak", "토글 웅크리기", "웅크리기 키를 한 번 누르면 계속 웅크려요", Category.UTIL, Icons.SNEAK, false);
+        mod("custommenu", "다문 메인 메뉴", "게임 첫 화면을 다문 클라이언트 화면으로", Category.UTIL, Icons.HOME, true);
+
+        // ---------- 최적화 ----------
+        mod("fpsboost", "FPS 부스트", "무거운 그래픽 설정을 한 번에 가볍게 바꿔요", Category.PERF, Icons.ROCKET, true)
+                .recommended()
+                .add(Setting.bool("clouds", "구름 끄기", true))
+                .add(Setting.bool("shadows", "엔티티 그림자 끄기", true))
+                .add(Setting.bool("particles", "파티클 최소", false))
+                .add(Setting.bool("mipmap", "밉맵 끄기", true))
+                .add(Setting.bool("vsync", "수직 동기화 끄기", true))
+                .add(Setting.bool("unlimited", "최대 FPS 제한 없애기", true))
+                .add(Setting.bool("fast", "빠른 그래픽", false))
+                .add(Setting.bool("biomeblend", "바이옴 색 섞기 끄기", true).only("!1.8.9"))
+                .add(Setting.bool("vbo", "VBO 켜기 (그래픽 카드로 빠르게)", true).only("1.8.9"))
+                .add(Setting.bool("smooth", "부드러운 조명 끄기", false).only("1.8.9"));
+        mod("entitydist", "엔티티 거리 제한", "멀리 있는 몹·아이템은 그리지 않아서 FPS를 올려요", Category.PERF, Icons.MOB, true)
+                .recommended()
+                .add(Setting.slider("mobs", "몹 거리", 16, 128, 8, 40, "칸"))
+                .add(Setting.slider("items", "아이템·기타 거리", 4, 64, 4, 16, "칸"))
+                .add(Setting.slider("players", "플레이어 거리", 16, 128, 8, 64, "칸"))
+                .add(Setting.bool("nametags", "먼 이름표 숨기기", true));
+        mod("particles", "파티클 줄이기", "파티클 수와 거리를 제한해서 싸울 때 끊김을 줄여요", Category.PERF, Icons.SPARKLE, true)
+                .recommended()
+                .add(Setting.slider("max", "최대 개수", 100, 4000, 100, 800, "개"))
+                .add(Setting.slider("distance", "보이는 거리", 8, 32, 2, 24, "칸"));
+        mod("blockent", "블록 엔티티 거리 제한", "멀리 있는 상자·표지판·현수막·머리는 그리지 않아요", Category.PERF, Icons.CHEST, true)
+                .add(Setting.slider("distance", "거리", 8, 64, 4, 32, "칸"));
+        mod("bgfps", "백그라운드 FPS 제한", "다른 창을 볼 때·메뉴에서는 FPS를 낮춰 컴퓨터를 쉬게 해요", Category.PERF, Icons.MOON, true)
+                .add(Setting.slider("inactive", "다른 창을 볼 때", 5, 60, 5, 15, " FPS"))
+                .add(Setting.slider("menu", "메뉴 화면에서", 30, 240, 10, 60, " FPS"));
+        mod("animtex", "움직이는 텍스처 줄이기", "물·용암·불의 움직임 갱신을 줄여요 (저사양용)", Category.PERF, Icons.WAVE, false)
+                .only("1.8.9")
+                .add(Setting.slider("every", "갱신 간격", 2, 10, 1, 4, "틱"));
+    }
+
+    /** 이 버전에서 쓸 수 있는 모드만 */
+    public static List<Module> all() {
+        List<Module> out = new ArrayList<Module>();
+        for (Module m : ALL) if (m.available()) out.add(m);
+        return Collections.unmodifiableList(out);
+    }
+
+    public static Module get(String id) {
+        for (Module m : ALL) if (m.id.equals(id)) return m;
+        return null;
+    }
+
+    /** 버전 제한 문자열 검사 ("1.8.9", "!1.8.9", "1.21.1,1.21.11") */
+    static boolean matches(String only) {
+        if (only == null || Damoon.platform == null) return true;
+        String v = Damoon.platform.mcVersion();
+        boolean not = only.startsWith("!");
+        String list = not ? only.substring(1) : only;
+        boolean hit = false;
+        for (String s : list.split(",")) if (s.trim().equals(v)) hit = true;
+        return not != hit;
+    }
+}

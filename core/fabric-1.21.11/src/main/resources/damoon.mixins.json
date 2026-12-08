@@ -7,7 +7,22 @@
     "GameRendererMixin",
     "MouseHandlerMixin",
     "OptionInstanceAccessor",
-    "ItemInHandRendererMixin"
+    "ItemInHandRendererMixin",
+    "EntityMixin",
+    "CameraMixin",
+    "GuiMixin",
+    "ScreenEffectRendererMixin",
+    "MultiPlayerGameModeMixin",
+    "EntityRenderDispatcherMixin",
+    "EntityRendererMixin",
+    "ParticleAccessor",
+    "ParticleEngineMixin",
+    "BlockEntityRenderDispatcherMixin",
+    "FramerateLimitTrackerMixin",
+    "PlayerInfoMixin",
+    "IntegratedServerMixin",
+    "LanServerListMixin",
+    "ClientHandshakeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

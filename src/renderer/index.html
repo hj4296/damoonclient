@@ -134,14 +134,45 @@
     </form>
   </dialog>
 
-  <!-- 로그인 -->
+  <!-- 계정 (Microsoft / 오프라인) -->
   <dialog id="dlg-login">
     <div class="dlg">
-      <h2>Microsoft 로그인</h2>
+      <h2>계정</h2>
+      <div class="seg" id="login-kind">
+        <button data-kind="microsoft" class="on">Microsoft 계정</button>
+        <button data-kind="offline">오프라인 계정</button>
+      </div>
       <div id="login-body"><p>코드를 받는 중…</p></div>
       <div class="accounts" id="acc-list"></div>
-      <p class="hint">Microsoft 공식 로그인 창에 <b>이메일과 비밀번호</b>만 입력하면 돼요. 비밀번호는 Microsoft 창에만 입력되고 Damoon은 보거나 저장하지 않아요. (마인크래프트 자바 에디션을 산 계정이어야 해요)</p>
       <div class="row gap end"><button id="login-close">닫기</button></div>
+    </div>
+  </dialog>
+
+  <!-- 오프라인 계정 스킨 -->
+  <dialog id="dlg-skin">
+    <div class="dlg">
+      <h2>스킨 <small id="skin-name"></small></h2>
+      <div class="skin-edit">
+        <div class="skin-drop" id="skin-drop">
+          <canvas id="skin-front" width="16" height="32" title="앞"></canvas>
+          <canvas id="skin-back" width="16" height="32" title="뒤"></canvas>
+          <span class="skin-empty" id="skin-empty">스킨 없음<br><small>기본 스킨으로 보여요</small></span>
+        </div>
+        <div class="skin-side">
+          <label>팔 모양
+            <div class="chips" id="skin-model">
+              <button class="chip" data-model="classic">보통 팔 (스티브)</button>
+              <button class="chip" data-model="slim">얇은 팔 (알렉스)</button>
+            </div>
+          </label>
+          <input type="file" id="skin-file" accept="image/png,.png" hidden>
+          <button class="primary" id="skin-pick">PNG 파일 고르기</button>
+          <button id="skin-reset">기본 스킨으로</button>
+          <p class="hint">64x64 또는 64x32 크기의 마인크래프트 스킨 PNG 파일을 고르거나, 그림 칸에 끌어다 놓으세요.</p>
+        </div>
+      </div>
+      <p class="hint">올린 스킨은 게임 안 내 캐릭터(1인칭 손, 3인칭, 인벤토리, 탭 목록)에 입혀져요. 오프라인 계정은 정품 스킨 서버를 쓸 수 없어서 다른 플레이어 화면에는 보이지 않아요.</p>
+      <div class="row gap end"><button id="skin-close" class="primary">완료</button></div>
     </div>
   </dialog>
 

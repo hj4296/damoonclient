@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.7",
+  "package": "net.damoon.core.mixin",
+  "refmap": "damoon.refmap.json",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "ItemRendererMixin",
+    "LayerArmorBaseMixin",
+    "EffectRendererMixin",
+    "TileEntityRendererDispatcherMixin",
+    "RenderManagerMixin",
+    "TextureMapMixin",
+    "MinecraftMixin",
+    "EntityMixin",
+    "EntityRendererMixin",
+    "NetworkPlayerInfoMixin",
+    "IntegratedServerMixin",
+    "LanServerListMixin",
+    "NetHandlerLoginClientMixin"
+  ]
+}

@@ -1,11 +1,14 @@
 package net.damoon.core.mixin;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.damoon.core.Zoom;
+import net.damoon.core.common.Cfg;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
@@ -13,5 +16,11 @@ public abstract class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void damoon$zoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
         cir.setReturnValue(Zoom.apply(cir.getReturnValue()));
+    }
+
+    /** 흔들림 없애기: 맞을 때 화면 흔들림 */
+    @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
+    private void damoon$noHurtCam(PoseStack pose, float partialTick, CallbackInfo ci) {
+        if (Cfg.on("nohurtcam")) ci.cancel();
     }
 }

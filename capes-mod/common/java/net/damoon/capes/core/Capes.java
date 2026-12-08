@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  */
 public final class Capes {
     public static final String MOD_ID = "allcapes";
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.0.1";
     /** 망토 공유 서버. 설정 파일의 server= 로 바꿀 수 있음 */
     public static final String DEFAULT_SERVER = "https://damoon-capes.gimboltz.workers.dev";
 
@@ -347,6 +347,11 @@ public final class Capes {
         Cape cape = selected();
         String want = uuid + ":" + (cape == null ? "" : cape.key);
         String synced = P.getProperty("synced");
+        // 오프라인 계정(UUID 버전 3)은 정품 인증을 못 하므로 서버에 올리지 않음
+        if (uuid != null && uuid.length() == 32 && uuid.charAt(12) == '3') {
+            status = cape == null ? "" : "오프라인 계정이라 망토는 내 화면에만 보여요";
+            return;
+        }
         // 고른 적도, 올린 적도 없으면 할 일 없음
         if (want.equals(synced) || (cape == null && (synced == null || !synced.startsWith(uuid + ":")))) {
             status = cape == null ? "" : "다른 모든 망토·다문 클라이언트 사용자에게도 보여요";

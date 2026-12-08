@@ -1,0 +1,47 @@
+package net.damoon.core.mixin;
+
+import net.damoon.core.Freelook;
+import net.damoon.core.common.Cfg;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.entity.Entity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(EntityRenderer.class)
+public abstract class EntityRendererMixin {
+    /** 흔들림 없애기: 맞을 때 화면 흔들림 */
+    @Inject(method = "hurtCameraEffect", at = @At("HEAD"), cancellable = true)
+    private void damoon$noHurtCam(float partialTicks, CallbackInfo ci) {
+        if (Cfg.on("nohurtcam")) ci.cancel();
+    }
+
+    /* 자유 시점: 카메라 각도를 몸 대신 자유 시점 각도로 */
+
+    private static boolean damoon$free(Entity e) {
+        return Freelook.active() && e == Minecraft.getMinecraft().thePlayer;
+    }
+
+    @Redirect(method = "orientCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;rotationYaw:F"))
+    private float damoon$yaw(Entity e) {
+        return damoon$free(e) ? Freelook.yaw() : e.rotationYaw;
+    }
+
+    @Redirect(method = "orientCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;prevRotationYaw:F"))
+    private float damoon$prevYaw(Entity e) {
+        return damoon$free(e) ? Freelook.yaw() : e.prevRotationYaw;
+    }
+
+    @Redirect(method = "orientCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;rotationPitch:F"))
+    private float damoon$pitch(Entity e) {
+        return damoon$free(e) ? Freelook.pitch() : e.rotationPitch;
+    }
+
+    @Redirect(method = "orientCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;prevRotationPitch:F"))
+    private float damoon$prevPitch(Entity e) {
+        return damoon$free(e) ? Freelook.pitch() : e.prevRotationPitch;
+    }
+}

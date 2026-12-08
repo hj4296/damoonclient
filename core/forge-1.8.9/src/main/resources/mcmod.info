@@ -2,7 +2,7 @@
   {
     "modid": "damoon",
     "name": "Damoon Core",
-    "description": "Damoon Client 내장 기능: 메인 메뉴, HUD, 줌, 풀브라이트, 토글 스프린트",
+    "description": "Damoon Client 내장 기능: 다문 메뉴와 첫 화면, HUD 17종, 1.7 애니메이션, 줌, 자유 시점, 십자선, 다문 최적화",
     "version": "${version}",
     "mcversion": "1.8.9",
     "authorList": ["Damoon"],

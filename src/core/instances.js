@@ -91,9 +91,18 @@ async function ensureLoader(inst, java, onProgress, onLog) {
   return save({ ...inst, versionId: r.versionId, loaderVersion: r.loaderVersion });
 }
 
+const OFFLINE_NEEDS_CORE = '오프라인 계정은 다문 코어가 켜진 인스턴스(포지 1.8.9, 패브릭 1.21.1, 패브릭 1.21.11)에서만 플레이할 수 있어요. 인스턴스 설정에서 다문 코어를 켜거나 Microsoft 계정으로 바꿔 주세요.';
+
+// 오프라인 계정으로 이 인스턴스를 실행할 수 있는지 (받기 전에 미리 확인)
+function offlinePlayable(inst) {
+  return !!damooncore.coreFile(inst.loader, inst.mc) && inst.damoonCore !== false;
+}
+
 // 설치 → 최적화 → 실행
 async function play(id, account, { onProgress = () => {}, onLog = () => {}, onExit = () => {}, verify = false } = {}) {
-  const { inst, gameDir, java } = await prepare(id, { onProgress, onLog });
+  const { inst, gameDir, java, core } = await prepare(id, { onProgress, onLog });
+  // 오프라인 계정의 랜 막기·스킨은 다문 코어가 맡으므로, 다문 코어 없이는 실행하지 않음
+  if (account?.type === 'offline' && !core) throw new Error(OFFLINE_NEEDS_CORE);
   const version = await versions.resolveVersion(inst.versionId);
   const installed = await installVersion(version, gameDir, onProgress, { verify });
   const args = buildArgs({
@@ -141,9 +150,10 @@ async function prepare(id, { onProgress = () => {}, onLog = () => {}, needJava =
   }
 
   // Damoon Core (게임 안 기능) + 모든 망토 — 지원 버전이면 자동 설치
-  try { await damooncore.ensure(inst, gameDir, s => onLog(s + '\n')); }
+  let core = false;
+  try { core = await damooncore.ensure(inst, gameDir, s => onLog(s + '\n')); }
   catch (e) { onLog(`Damoon Core 설치 실패: ${e.message}\n`); }
-  return { inst, gameDir, java };
+  return { inst, gameDir, java, core };
 }
 
-module.exports = { LOADERS, LOADER_NAMES, list, get, create, update, remove, save, availableLoaders, play, prepare, ensureLoader };
+module.exports = { LOADERS, LOADER_NAMES, list, get, create, update, remove, save, availableLoaders, play, prepare, ensureLoader, offlinePlayable, OFFLINE_NEEDS_CORE };

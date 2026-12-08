@@ -1,5 +1,6 @@
 package net.damoon.core;
 
+import net.damoon.core.common.Cfg;
 import net.damoon.core.mixin.OptionInstanceAccessor;
 import net.minecraft.client.Minecraft;
 
@@ -11,13 +12,13 @@ public final class Fullbright {
     private Fullbright() {}
 
     static void tick(Minecraft mc) {
-        boolean want = Config.on("fullbright");
+        boolean want = Cfg.on("fullbright");
         if (want && !applied) {
             previous = mc.options.gamma().get();
             set(mc, 15.0);
             applied = true;
         } else if (!want && applied) {
-            set(mc, previous);
+            set(mc, Math.min(1.0, previous));
             applied = false;
         }
     }

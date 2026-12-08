@@ -22,8 +22,18 @@ function flattenArgs(list, features) {
   return out;
 }
 
+// 오프라인 계정이면 다문 코어에 알려 줌 (랜 막기, 정품 서버 안내, 직접 올린 스킨)
+function accountJvm(account) {
+  if (account?.type !== 'offline') return [];
+  const out = ['-Ddamoon.offline=true'];
+  if (account.skinFile) out.push(`-Ddamoon.skin=${account.skinFile}`, `-Ddamoon.skin.model=${account.skinModel === 'slim' ? 'slim' : 'classic'}`);
+  return out;
+}
+
 function buildArgs({ version, install, account, gameDir, memoryMb, width, height, extraJvm = [], server }) {
+  // 체험판(--demo) 기능은 절대 켜지 않음 → 시간 제한 없음
   const features = { has_custom_resolution: !!(width && height), is_demo_user: false };
+  const offline = account?.type === 'offline';
   const vars = {
     auth_player_name: account.name,
     version_name: version.id,
@@ -32,11 +42,11 @@ function buildArgs({ version, install, account, gameDir, memoryMb, width, height
     game_assets: install.assets.virtualDir,
     assets_index_name: version.assetIndex?.id || version.assets || 'legacy',
     auth_uuid: account.uuid,
-    auth_access_token: account.accessToken,
-    auth_session: `token:${account.accessToken}:${account.uuid}`,
-    auth_xuid: account.xuid || '0',
-    clientid: account.clientId || '',
-    user_type: 'msa',
+    auth_access_token: offline ? '0' : account.accessToken,
+    auth_session: `token:${offline ? '0' : account.accessToken}:${account.uuid}`,
+    auth_xuid: offline ? '0' : (account.xuid || '0'),
+    clientid: offline ? '' : (account.clientId || ''),
+    user_type: offline ? 'legacy' : 'msa',
     user_properties: '{}',
     version_type: 'Damoon Client',
     natives_directory: install.nativesDir,
@@ -49,7 +59,7 @@ function buildArgs({ version, install, account, gameDir, memoryMb, width, height
     resolution_height: String(height || 480),
   };
 
-  const jvm = [...jvmFlags(version, memoryMb), ...extraJvm];
+  const jvm = [...jvmFlags(version, memoryMb), ...accountJvm(account), ...extraJvm];
   if (install.loggingArg) jvm.push(install.loggingArg);
   // macOS의 -XstartOnFirstThread는 버전 JSON 규칙이 넣어줌 (LWJGL2를 쓰는 1.8.9~1.12에는 넣으면 안 됨)
 
@@ -87,4 +97,4 @@ function redact(args) {
   return args.map((a, i) => (args[i - 1] === '--accessToken' || args[i - 1] === '--session' ? '********' : a));
 }
 
-module.exports = { buildArgs, launch, redact, flattenArgs, substitute, SEP };
+module.exports = { buildArgs, launch, redact, flattenArgs, substitute, accountJvm, SEP };

@@ -1,5 +1,6 @@
 package net.damoon.core;
 
+import net.damoon.core.common.Damoon;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
@@ -14,23 +15,26 @@ import org.lwjgl.input.Keyboard;
         clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
 public class DamoonCore {
     public static final String MODID = "damoon";
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = Damoon.VERSION;
     public static final Logger LOG = LogManager.getLogger("Damoon");
 
     public static KeyBinding zoomKey;
     public static KeyBinding menuKey;
+    public static KeyBinding freelookKey;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
-        Config.load();
+        Damoon.init(new PlatformImpl(), new GameImpl());
         zoomKey = new KeyBinding("key.damoon.zoom", Keyboard.KEY_C, "key.categories.damoon");
         menuKey = new KeyBinding("key.damoon.menu", Keyboard.KEY_RSHIFT, "key.categories.damoon");
+        freelookKey = new KeyBinding("key.damoon.freelook", Keyboard.KEY_LMENU, "key.categories.damoon");
         ClientRegistry.registerKeyBinding(zoomKey);
         ClientRegistry.registerKeyBinding(menuKey);
+        ClientRegistry.registerKeyBinding(freelookKey);
 
         Events events = new Events();
         MinecraftForge.EVENT_BUS.register(events);
         FMLCommonHandler.instance().bus().register(events); // 틱 이벤트 (같은 버스면 중복 등록은 무시됨)
-        LOG.info("Damoon Core {} 로드 완료", VERSION);
+        Bench.init();
     }
 }

@@ -5,6 +5,7 @@
 //   <root>/assets        에셋 (공유)
 //   <root>/runtime       자바 런타임 (자동 설치)
 //   <root>/instances/<id>  인스턴스별 게임 폴더 (mods, saves, config ...)
+//   <root>/skins/<uuid>.png  오프라인 계정이 올린 스킨
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -31,6 +32,8 @@ const P = {
   get cache() { return path.join(ROOT, 'cache'); },
   get accounts() { return path.join(ROOT, 'accounts.json'); },
   get settings() { return path.join(ROOT, 'settings.json'); },
+  get skins() { return path.join(ROOT, 'skins'); },
+  skin(uuid) { return path.join(this.skins, `${String(uuid).replace(/[^0-9a-f]/gi, '')}.png`); },
   versionDir(id) { return path.join(this.versions, id); },
   versionJson(id) { return path.join(this.versions, id, `${id}.json`); },
   versionJar(id) { return path.join(this.versions, id, `${id}.jar`); },

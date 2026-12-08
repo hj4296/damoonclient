@@ -8,6 +8,7 @@
 //   클라이언트 ID는 공식 마인크래프트 런처의 공개 ID(비밀값 없음)이며, 여러 오픈소스 런처가 같은 방식을 씁니다.
 // 개발자용 방식: 환경 변수 DAMOON_MS_CLIENT_ID 에 승인받은 Azure 앱 ID를 넣으면 기존 디바이스 코드 방식을 씁니다.
 const fs = require('fs');
+const crypto = require('crypto');
 const { P } = require('./paths');
 
 const MS = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
@@ -166,8 +167,42 @@ function save(data, crypt) {
   fs.writeFileSync(P.accounts, JSON.stringify(out, null, 2), { mode: 0o600 });
 }
 
+/* ---------- 오프라인 계정 ----------
+ * 닉네임만으로 만드는 계정. 정품 인증을 안 하므로:
+ *   - 정품 인증을 하는 서버(공식 서버, 대부분의 큰 서버)는 못 들어가고, 정품 인증을 꺼 둔 서버(online-mode=false)만 들어감
+ *   - 랜(LAN) 공개·랜 월드 참가는 다문 코어가 막음 (-Ddamoon.offline=true)
+ *   - 스킨은 사용자가 PNG 파일을 직접 올림 (다문 코어가 내 캐릭터에 입힘), 망토는 그대로 고를 수 있음
+ *   - 체험판이 아니므로 시간 제한 없음
+ * 정품을 산 Microsoft 계정으로 한 번 로그인한 뒤에만 만들 수 있음 (Prism 등 다른 런처와 같은 방식)
+ */
+const OFFLINE_NAME = /^[A-Za-z0-9_]{3,16}$/;
+
+// 마인크래프트 서버가 오프라인 플레이어에게 주는 것과 같은 UUID (자바 UUID.nameUUIDFromBytes, 버전 3)
+function offlineUuid(name) {
+  const b = crypto.createHash('md5').update('OfflinePlayer:' + name, 'utf8').digest();
+  b[6] = (b[6] & 0x0f) | 0x30;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  return b.toString('hex');
+}
+
+function checkOfflineName(name) {
+  const n = String(name ?? '').trim();
+  if (!n) throw new Error('닉네임을 입력하세요.');
+  if (n.length < 3 || n.length > 16) throw new Error('닉네임은 3~16글자여야 해요.');
+  if (!OFFLINE_NAME.test(n)) throw new Error('닉네임에는 영어, 숫자, 밑줄(_)만 쓸 수 있어요.');
+  return n;
+}
+
+function offlineAccount(name) {
+  const n = checkOfflineName(name);
+  return { type: 'offline', authType: 'offline', uuid: offlineUuid(n), name: n, xuid: '0', skinModel: 'classic' };
+}
+
+const isOffline = (a) => !!a && a.type === 'offline';
+
 // 실행 직전: 토큰이 만료됐으면 갱신 (계정마다 로그인한 방식대로)
 async function ensureFresh(account, clientId) {
+  if (isOffline(account)) return { ...account, accessToken: '0' }; // 정품 토큰이 없음 (게임은 아무 값이나 받음)
   if (account.accessToken && account.expiresAt > Date.now() + 60_000) return account;
   const live = account.authType === 'live';
   if (!live && !clientId) throw new Error('세션이 만료되었습니다. 계정을 로그아웃한 뒤 다시 로그인하세요.');
@@ -179,4 +214,5 @@ async function ensureFresh(account, clientId) {
 module.exports = {
   liveAuthorizeUrl, parseLiveRedirect, liveExchange, liveRefresh, LIVE,
   startDeviceLogin, pollDeviceLogin, msToMinecraft, ensureFresh, load, save,
+  offlineUuid, offlineAccount, checkOfflineName, isOffline,
 };
