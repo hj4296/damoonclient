@@ -88,6 +88,7 @@ public final class DamoonCore implements ClientModInitializer {
         Zoom.tick(mc);
         Fullbright.tick(mc);
         Freelook.tick(mc);
+        Culling.tick(mc);
         Bench.tick(mc);
 
         // 항상 달리기

@@ -1,5 +1,6 @@
 package net.damoon.core.mixin;
 
+import net.damoon.core.common.Occlusion;
 import net.damoon.core.common.Perf;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
@@ -21,10 +22,10 @@ public abstract class BlockEntityRenderDispatcherMixin {
 
     @Inject(method = "tryExtractRenderState", at = @At("HEAD"), cancellable = true)
     private void damoon$distance(BlockEntity be, float partialTick, ModelFeatureRenderer.CrumblingOverlay crumbling, CallbackInfoReturnable<Object> cir) {
-        if (!Perf.blockEntities || cameraPos == null) return;
+        if (!Perf.blockEntities && !Perf.occludeBlockEntities || cameraPos == null) return;
         if (be instanceof BeaconBlockEntity || be instanceof TheEndGatewayBlockEntity) return;
         BlockPos p = be.getBlockPos();
         double dx = p.getX() + 0.5 - cameraPos.x, dy = p.getY() + 0.5 - cameraPos.y, dz = p.getZ() + 0.5 - cameraPos.z;
-        if (Perf.cullBlockEntity(dx * dx + dy * dy + dz * dz)) cir.setReturnValue(null);
+        if (Perf.cullBlockEntity(dx * dx + dy * dy + dz * dz) || Perf.occludeBlockEntities && Occlusion.hidden(be)) cir.setReturnValue(null);
     }
 }

@@ -134,6 +134,7 @@ input:focus, select:focus { border-color: var(--moon-2); }
 .end { justify-content: flex-end; }
 .check { display: flex !important; flex-direction: row; align-items: center; gap: 8px; color: var(--text) !important; font-size: 13px !important; }
 .check.small { font-size: 12px !important; white-space: nowrap; }
+.check[hidden] { display: none !important; }
 
 .log { margin: 0; font: 12px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; color: #c5cbda; white-space: pre-wrap; word-break: break-all; }
 

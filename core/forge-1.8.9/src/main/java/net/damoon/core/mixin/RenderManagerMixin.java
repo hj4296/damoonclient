@@ -1,5 +1,7 @@
 package net.damoon.core.mixin;
 
+import net.damoon.core.Culling;
+import net.damoon.core.common.Occlusion;
 import net.damoon.core.common.Perf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.ICamera;
@@ -17,24 +19,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** 다문 최적화: 멀리 있는 몹·아이템·플레이어는 그리지 않음 */
+/** 다문 최적화: 멀리 있거나 벽 뒤에 가려진 몹·아이템, 멀리 있는 플레이어는 그리지 않음 */
 @Mixin(RenderManager.class)
 public abstract class RenderManagerMixin {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private void damoon$distance(Entity entity, ICamera camera, double camX, double camY, double camZ, CallbackInfoReturnable<Boolean> cir) {
-        if (!Perf.entities) return;
-        int kind = damoon$kind(entity);
-        if (kind >= 0 && Perf.cullEntity(kind, entity.getDistanceSq(camX, camY, camZ))) cir.setReturnValue(false);
+        if (!Perf.entities && !Perf.occludeEntities) return;
+        int kind = Culling.kind(entity);
+        if (kind < 0) return;
+        if (Perf.cullEntity(kind, entity.getDistanceSq(camX, camY, camZ))
+                || kind != 2 && Perf.occludeEntities && Occlusion.hidden(entity)) cir.setReturnValue(false);
     }
 
-    private static int damoon$kind(Entity e) {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (e == mc.getRenderViewEntity()) return -1;
-        if (mc.thePlayer != null && (e.riddenByEntity == mc.thePlayer || mc.thePlayer.ridingEntity == e)) return -1;
-        if (e instanceof EntityPlayer) return 2;
-        if (e instanceof EntityDragon || e instanceof EntityWither) return -1;
-        if (e instanceof EntityLivingBase) return 0;
-        if (e instanceof EntityItem || e instanceof EntityXPOrb || e instanceof EntityHanging) return 1;
-        return -1;
-    }
 }

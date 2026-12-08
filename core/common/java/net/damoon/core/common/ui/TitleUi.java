@@ -64,10 +64,11 @@ public class TitleUi extends Ui {
         String tip = TIPS[(int) ((System.currentTimeMillis() / 6000) % TIPS.length)];
         float tf = (System.currentTimeMillis() % 6000) / 6000f;
         float ta = Math.min(1f, Math.min(tf * 8f, (1f - tf) * 8f)) * open;
-        int tw = d.textWidth(tip) + 22;
+        // 별(9칸) 왼쪽 여백 6, 별과 글자 사이 4, 오른쪽 여백 6
+        int tw = d.textWidth(tip) + 25;
         Paint.round(d, cx - tw / 2, t + 58, tw, 15, 7, Paint.alpha(0xFF141A28, 0.8f * open));
         Paint.icon(d, Icons.STAR, cx - tw / 2 + 6, t + 61, 1f, Paint.alpha(Theme.ACCENT, ta));
-        d.text(tip, cx - tw / 2 + 17, t + 62, Paint.alpha(Theme.DIM, ta), false);
+        d.text(tip, cx - tw / 2 + 19, t + 62, Paint.alpha(Theme.DIM, ta), false);
 
         // 버튼
         int[][] bs = buttons();

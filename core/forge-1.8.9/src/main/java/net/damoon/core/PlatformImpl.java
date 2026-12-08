@@ -57,6 +57,11 @@ public final class PlatformImpl implements Platform {
     /* ---------- FPS 부스트 ---------- */
 
     @Override
+    public boolean hasMod(String id) {
+        return net.minecraftforge.fml.common.Loader.isModLoaded(id);
+    }
+
+    @Override
     public void applyFpsBoost(boolean on) {
         GameSettings o = mc.gameSettings;
         if (o == null) return;
@@ -78,7 +83,8 @@ public final class PlatformImpl implements Platform {
         }
         b = boostBool("fast", on, o.fancyGraphics, false);
         if (b != o.fancyGraphics) { o.fancyGraphics = b; changed = reloadRenderers = true; }
-        b = boostBool("vbo", on, o.useVbo, true);
+        // 성능 측정 때는 VBO 를 그대로 둠: 그래픽 카드 없는 테스트 환경(소프트웨어 렌더링)에서는 진짜 그래픽 카드와 반대로 느려져서
+        b = boostBool("vbo", on && !Boolean.getBoolean("damoon.bench"), o.useVbo, true);
         if (b != o.useVbo) { o.useVbo = b; changed = reloadRenderers = true; }
         v = boostInt("smooth", on, o.ambientOcclusion, 0);
         if (v != o.ambientOcclusion) { o.ambientOcclusion = v; changed = reloadRenderers = true; }

@@ -6,6 +6,8 @@ const { P, ensureDir } = require('./src/core/paths');
 const versions = require('./src/core/versions');
 const instances = require('./src/core/instances');
 const mods = require('./src/core/mods');
+const oldanim = require('./src/core/oldanim');
+const damooncore = require('./src/core/damooncore');
 const auth = require('./src/core/auth');
 const skins = require('./src/core/skins');
 const official = require('./src/core/official');
@@ -118,6 +120,10 @@ handle('instances:update', (id, patch) => instances.update(id, patch));
 handle('instances:remove', (id) => { if (running.has(id)) throw new Error('실행 중인 인스턴스는 삭제할 수 없습니다.'); instances.remove(id); });
 handle('instances:openFolder', (id, sub) => { const d = ensureDir(path.join(P.instanceDir(id), sub || '')); shell.openPath(d); });
 handle('instances:recommendedMemory', (mc) => recommendedMemory(mc));
+handle('instances:oldAnimInfo', (id) => {
+  const i = instances.get(id);
+  return oldanim.info(i, !!damooncore.coreFile(i.loader, i.mc) && i.damoonCore !== false);
+});
 
 const instCtx = (id) => { const i = instances.get(id); return { gameDir: P.instanceDir(id), mc: i.mc, loader: i.loader }; };
 handle('mods:list', (id) => mods.list(P.instanceDir(id)));

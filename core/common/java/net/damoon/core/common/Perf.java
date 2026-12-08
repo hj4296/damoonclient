@@ -6,6 +6,12 @@ package net.damoon.core.common;
  */
 public final class Perf {
     public static volatile boolean entities, nametags, particles, blockEntities, bgfps, animtex;
+    /** 가려진 것 숨기기 (엔티티 / 블록 엔티티), 안 그리는 엔티티 움직임 쉬기, 화면 밖 파티클 안 그리기 */
+    public static volatile boolean occlusion, occludeEntities, occludeBlockEntities, tickCull, particleView;
+    /** 빠른 그리기 엔진: 엔티티 밝기를 틱마다 한 번만 계산, HUD 사각형 묶어 그리기 */
+    public static volatile boolean fastRender;
+    /** 틱 번호 (밝기 캐시가 언제 계산됐는지 비교용) */
+    public static volatile int tick;
     public static volatile double mobDist2 = 64 * 64, itemDist2 = 32 * 32, playerDist2 = 128 * 128, nametagDist2 = 32 * 32;
     public static volatile int maxParticles = 800;
     public static volatile double particleDist2 = 32 * 32;
@@ -36,7 +42,35 @@ public final class Perf {
         inactiveFps = Cfg.integer("bgfps", "inactive");
         menuFps = Cfg.integer("bgfps", "menu");
         animtex = !off && Cfg.on("animtex") && Modules.get("animtex").available();
+        // 같은 일을 하는 EntityCulling 모드가 있으면 그쪽에 맡김
+        occlusion = !off && Cfg.on("occlusion") && !entityCullingMod();
+        occludeEntities = occlusion && Cfg.flag("occlusion", "entities");
+        occludeBlockEntities = occlusion && Cfg.flag("occlusion", "blockentities");
+        tickCull = !off && Cfg.on("tickcull") && !entityCullingMod();
+        particleView = particles && Cfg.flag("particles", "view");
+        fastRender = !off && Cfg.on("fastrender");
+        tick++;
         animEvery = Math.max(1, Cfg.integer("animtex", "every"));
+    }
+
+    private static Boolean entityCulling;
+
+    private static boolean entityCullingMod() {
+        if (entityCulling == null) {
+            boolean has = false;
+            try {
+                has = Damoon.platform != null && Damoon.platform.hasMod("entityculling");
+            } catch (Throwable ignored) {
+                // 모르면 없다고 봄
+            }
+            entityCulling = has;
+        }
+        return entityCulling;
+    }
+
+    /** 다른 최적화 모드가 대신하고 있어서 꺼 둔 기능이 있는지 (메뉴 안내용) */
+    public static boolean replacedByMod() {
+        return entityCullingMod();
     }
 
     private static double sq(double v) {
@@ -56,6 +90,19 @@ public final class Perf {
 
     public static boolean hideNametag(double dist2) {
         return nametags && dist2 > nametagDist2;
+    }
+
+    /**
+     * 화면 밖 파티클: 카메라가 보는 방향(fx, fy, fz, 길이 1)과 파티클까지의 방향(dx, dy, dz)으로
+     * 카메라 뒤쪽에 있는 것만 건너뜀 (가장자리에서 잘려 보이지 않게 넉넉히 둠)
+     */
+    public static boolean behindCamera(double dx, double dy, double dz, double fx, double fy, double fz) {
+        if (!particleView) return false;
+        double dot = dx * fx + dy * fy + dz * fz;
+        if (dot >= -1.0) return false;
+        double d2 = dx * dx + dy * dy + dz * dz;
+        // 뒤로 45도보다 더 뒤에 있을 때만 (시야각이 넓어도 안전)
+        return dot * dot > 0.5 * d2;
     }
 
     public static boolean cullParticle(int count, double dist2) {

@@ -10,6 +10,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -30,7 +31,9 @@ import java.util.Random;
  */
 final class Bench {
     private static final boolean ENABLED = Boolean.getBoolean("damoon.bench");
-    private static final int WARM = 80, MEASURE = 200, ROUNDS = 2;
+    private static final int WARM = 80, MEASURE = 200, ROUNDS = 3;
+    /** 첫 구간 앞에 더 기다릴 틱 (청크·셰이더 로딩이 끝나도록) */
+    private static final int FIRST_WARM = 300;
 
     private static int ticks, stage = -1, stageTicks;
     private static final List<Integer> samples = new ArrayList<>();
@@ -47,15 +50,25 @@ final class Bench {
 
     static void tick(Minecraft mc) {
         if (!ENABLED || mc.level == null || mc.player == null) return;
+        // 가상 화면에서는 창이 늘 초점을 잃은 상태라, 일시정지 메뉴가 뜨지 않게 함
+        mc.options.pauseOnLostFocus = false;
         if (mc.screen != null) mc.setScreen(null);
         ticks++;
-        if (stage >= 0 && stage < ROUNDS * 2) particles(mc);
+        if (stage >= 0 && stage < ROUNDS * 2 && DEMO.isEmpty()) particles(mc);
         if (stage == -1) {
+            if (ticks == 40) freezeWorld(mc);
             if (ticks < 200) return;
-            scene(mc);
+            if (DEMO.isEmpty()) scene(mc);
+            else look(mc);
             stage = 0;
-            stageTicks = 0;
-            set(mc, false);
+            stageTicks = HOLD == null ? -FIRST_WARM : 0;
+            set(mc, HOLD != null && HOLD.equals("on"));
+            return;
+        }
+        if (HOLD != null) {
+            if (SPIN != 0) mc.player.setYRot(mc.player.getYRot() + SPIN);
+            if (!DEMO.isEmpty()) demo(mc);
+            if (++stageTicks % 100 == 0) line("유지(" + HOLD + "): " + mc.getFps() + " FPS");
             return;
         }
         if (stage >= ROUNDS * 2) return;
@@ -82,7 +95,62 @@ final class Bench {
         Damoon.platform.applyFpsBoost(on && Cfg.on("fpsboost"));
     }
 
+    /** 프로파일링용: 한 상태(on/off)로 계속 유지 */
+    private static final String HOLD = System.getProperty("damoon.bench.hold");
+    /** 유지 모드에서 기능 시연 (화면 확인용): block, fire, hurt, freelook, glow 를 쉼표로 */
+    private static final String DEMO = System.getProperty("damoon.bench.demo", "");
+    private static boolean demoTurned;
+    /** 유지 모드에서 틱마다 카메라를 돌릴 각도 (모션 블러 확인용) */
+    private static final float SPIN = Float.parseFloat(System.getProperty("damoon.bench.spin", "0"));
+
+    /** 매번 같은 조건: 낮 12시로 고정, 맑은 날씨, 몹 생성 끄기, 서버가 만든 몹 치우기 (서버 스레드에서) */
+    private static void freezeWorld(Minecraft mc) {
+        net.minecraft.server.MinecraftServer server = mc.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            for (net.minecraft.server.level.ServerLevel l : server.getAllLevels()) {
+                l.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, server);
+                l.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_WEATHER_CYCLE).set(false, server);
+                l.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, server);
+                l.setDayTime(6000);
+                l.setWeatherParameters(1000000, 0, false, false);
+                java.util.List<Entity> mobs = new ArrayList<>();
+                for (Entity e : l.getAllEntities()) if (e instanceof net.minecraft.world.entity.Mob) mobs.add(e);
+                for (Entity e : mobs) e.discard();
+            }
+        });
+    }
+
+    private static void look(Minecraft mc) {
+        mc.player.setYRot(0);
+        mc.player.setXRot(8);
+    }
+
+    /** 기능 시연: 칼 막기 + 블록히트, 불 붙기, 맞는 흔들림, 자유 시점 */
+    private static void demo(Minecraft mc) {
+        var p = mc.player;
+        if (DEMO.contains("block")) {
+            if (!p.getMainHandItem().is(Items.DIAMOND_SWORD)) p.getInventory().setItem(p.getInventory().selected, new ItemStack(Items.DIAMOND_SWORD));
+            mc.options.keyUse.setDown(true);
+            if (stageTicks % 6 == 0) p.swing(InteractionHand.MAIN_HAND);
+        }
+        if (DEMO.contains("fire")) p.setRemainingFireTicks(100);
+        if (DEMO.contains("glow") && stageTicks == 0) {
+            // 앞쪽 4칸에 빛나는 소 (외곽선 확인용)
+            var server = mc.getSingleplayerServer();
+            String cmd = String.format(java.util.Locale.ROOT, "summon minecraft:cow %.1f %.1f %.1f {Glowing:1b,NoAI:1b}", p.getX(), p.getY(), p.getZ() + 4);
+            if (server != null) server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), cmd));
+        }
+        if (DEMO.contains("hurt") && stageTicks % 12 == 0) p.animateHurt(0);
+        if (DEMO.contains("freelook")) {
+            DamoonCore.freelookKey.setDown(true);
+            if (!demoTurned && Freelook.active()) demoTurned = Freelook.turn(400, 0);
+        }
+    }
+
     private static void scene(Minecraft mc) {
+        mc.player.setYRot(0);
+        mc.player.setXRot(8);
         ClientLevel level = mc.level;
         double px = mc.player.getX(), pz = mc.player.getZ();
         int id = -100000;

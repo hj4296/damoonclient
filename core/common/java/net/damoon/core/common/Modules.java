@@ -73,8 +73,10 @@ public final class Modules {
                 .add(Setting.bool("third", "3인칭으로 보기", true));
         mod("fullbright", "풀브라이트", "어두운 곳도 대낮처럼 환하게", Category.VISUAL, Icons.SUN, false);
         mod("lowfire", "낮은 불꽃", "불이 붙었을 때 화면을 가리는 불꽃을 낮게", Category.VISUAL, Icons.FLAME, true)
-                .add(Setting.slider("height", "내리는 정도", 0.1, 0.5, 0.05, 0.3, ""));
+                .add(Setting.slider("height", "내리는 정도", 0.05, 0.4, 0.05, 0.2, ""));
         mod("nohurtcam", "흔들림 없애기", "맞을 때 화면이 흔들리지 않게", Category.VISUAL, Icons.CAMERA, false);
+        mod("motionblur", "모션 블러", "고개를 돌리거나 움직일 때 화면이 부드럽게 번져 보여요", Category.VISUAL, Icons.WAVE, false)
+                .add(Setting.slider("strength", "세기", 1, 10, 1, 5, ""));
 
         // ---------- 편의 ----------
         mod("togglesprint", "항상 달리기", "달리기 키를 누르지 않아도 계속 달려요", Category.UTIL, Icons.RUN, false);
@@ -90,10 +92,12 @@ public final class Modules {
                 .add(Setting.bool("mipmap", "밉맵 끄기", true))
                 .add(Setting.bool("vsync", "수직 동기화 끄기", true))
                 .add(Setting.bool("unlimited", "최대 FPS 제한 없애기", true))
-                .add(Setting.bool("fast", "빠른 그래픽", false))
+                .add(Setting.bool("fast", "빠른 그래픽 (나뭇잎을 가볍게)", true))
                 .add(Setting.bool("biomeblend", "바이옴 색 섞기 끄기", true).only("!1.8.9"))
                 .add(Setting.bool("vbo", "VBO 켜기 (그래픽 카드로 빠르게)", true).only("1.8.9"))
                 .add(Setting.bool("smooth", "부드러운 조명 끄기", false).only("1.8.9"));
+        mod("fastrender", "빠른 그리기 엔진", "몹·파티클 밝기 계산을 틱마다 한 번으로 줄이고, 쓸데없는 화면 덧그리기를 건너뛰어요", Category.PERF, Icons.CHIP, true)
+                .recommended();
         mod("entitydist", "엔티티 거리 제한", "멀리 있는 몹·아이템은 그리지 않아서 FPS를 올려요", Category.PERF, Icons.MOB, true)
                 .recommended()
                 .add(Setting.slider("mobs", "몹 거리", 16, 128, 8, 40, "칸"))
@@ -103,15 +107,21 @@ public final class Modules {
         mod("particles", "파티클 줄이기", "파티클 수와 거리를 제한해서 싸울 때 끊김을 줄여요", Category.PERF, Icons.SPARKLE, true)
                 .recommended()
                 .add(Setting.slider("max", "최대 개수", 100, 4000, 100, 800, "개"))
-                .add(Setting.slider("distance", "보이는 거리", 8, 32, 2, 24, "칸"));
+                .add(Setting.slider("distance", "보이는 거리", 8, 32, 2, 24, "칸"))
+                .add(Setting.bool("view", "화면 뒤쪽 파티클은 그리지 않기", true));
+        mod("occlusion", "가려진 것 숨기기", "벽·땅 뒤에 가려 안 보이는 몹·아이템·상자는 그리지 않아요", Category.PERF, Icons.EYE, true)
+                .recommended()
+                .add(Setting.bool("entities", "몹·아이템", true))
+                .add(Setting.bool("blockentities", "상자·표지판 같은 블록 엔티티", true));
+        mod("tickcull", "안 보이는 엔티티 쉬게 하기", "멀거나 가려져서 안 그리는 몹·아이템은 움직임 계산을 쉬어요", Category.PERF, Icons.MOB, true);
         mod("blockent", "블록 엔티티 거리 제한", "멀리 있는 상자·표지판·현수막·머리는 그리지 않아요", Category.PERF, Icons.CHEST, true)
                 .add(Setting.slider("distance", "거리", 8, 64, 4, 32, "칸"));
         mod("bgfps", "백그라운드 FPS 제한", "다른 창을 볼 때·메뉴에서는 FPS를 낮춰 컴퓨터를 쉬게 해요", Category.PERF, Icons.MOON, true)
                 .add(Setting.slider("inactive", "다른 창을 볼 때", 5, 60, 5, 15, " FPS"))
                 .add(Setting.slider("menu", "메뉴 화면에서", 30, 240, 10, 60, " FPS"));
-        mod("animtex", "움직이는 텍스처 줄이기", "물·용암·불의 움직임 갱신을 줄여요 (저사양용)", Category.PERF, Icons.WAVE, false)
+        mod("animtex", "움직이는 텍스처 줄이기", "물·용암·불의 움직임 갱신을 줄여요", Category.PERF, Icons.WAVE, true)
                 .only("1.8.9")
-                .add(Setting.slider("every", "갱신 간격", 2, 10, 1, 4, "틱"));
+                .add(Setting.slider("every", "갱신 간격", 2, 10, 1, 3, "틱"));
     }
 
     /** 이 버전에서 쓸 수 있는 모드만 */

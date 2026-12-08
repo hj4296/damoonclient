@@ -31,6 +31,7 @@ import net.minecraftforge.fml.client.config.GuiUtils;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -94,6 +95,7 @@ public class Events {
         }
 
         Freelook.tick(mc);
+        Culling.tick(mc);
         Bench.tick(mc);
 
         // 항상 달리기
@@ -122,6 +124,12 @@ public class Events {
     private static boolean physicallyDown(int code) {
         if (code == 0) return false;
         return code < 0 ? Mouse.isButtonDown(code + 100) : Keyboard.isKeyDown(code);
+    }
+
+    /** 프레임마다: 가려짐 계산에 쓸 카메라 위치 */
+    @SubscribeEvent
+    public void onRenderWorldLast(RenderWorldLastEvent e) {
+        Culling.frame(mc, e.partialTicks);
     }
 
     @SubscribeEvent
@@ -160,7 +168,12 @@ public class Events {
     @SubscribeEvent
     public void onOverlay(RenderGameOverlayEvent.Post e) {
         if (e.type != RenderGameOverlayEvent.ElementType.ALL) return;
-        Hud.render(new DrawImpl(), Damoon.game);
+        DrawImpl d = new DrawImpl(Perf.fastRender);
+        try {
+            Hud.render(d, Damoon.game);
+        } finally {
+            d.flush();
+        }
     }
 
     @SubscribeEvent

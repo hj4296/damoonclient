@@ -4,6 +4,7 @@ import net.damoon.core.common.Cfg;
 import net.damoon.core.common.Damoon;
 import net.damoon.core.common.Draw;
 import net.damoon.core.common.Module;
+import net.damoon.core.common.Perf;
 import net.damoon.core.common.Module.Category;
 import net.damoon.core.common.Modules;
 import net.damoon.core.common.Setting;
@@ -241,7 +242,7 @@ public class MenuUi extends Ui {
             d.text(badge, bx + 3, y + 8, Theme.ACCENT, false);
         }
         // 설명 (두 줄)
-        drawWrapped(d, m.desc, x + 35, y + 20, cardW - 41, 2, Theme.DIM);
+        drawWrapped(d, desc(m), x + 35, y + 20, cardW - 41, 2, Theme.DIM);
 
         // 아래 줄: 설정 버튼, 단축키, 스위치
         int by = y + CARD_H - 15;
@@ -299,6 +300,14 @@ public class MenuUi extends Ui {
         return out;
     }
 
+    /** 설명. EntityCulling 모드가 같은 일을 하고 있으면 겹치지 않게 다문 쪽이 쉰다고 알려 줌 */
+    private static String desc(Module m) {
+        if (("occlusion".equals(m.id) || "tickcull".equals(m.id)) && Perf.replacedByMod()) {
+            return "EntityCulling 모드가 이 일을 하고 있어서, 겹치지 않게 다문 쪽은 쉬고 있어요";
+        }
+        return m.desc;
+    }
+
     /* ---------- 설정 화면 ---------- */
 
     private void drawPage(Draw d, int mx, int my) {
@@ -310,7 +319,7 @@ public class MenuUi extends Ui {
         float t = anim.to("tog" + m.id, on ? 1f : 0f, 14f);
         Paint.iconTile(d, m.icon, cx + 12, py + 32, 30, m.category.color, on);
         Paint.big(d, "§l" + m.name, cx + 50, py + 34, 1.15f, Theme.TEXT, false);
-        d.text(Paint.fit(d, m.desc, cw - 100), cx + 50, py + 49, Theme.DIM, false);
+        d.text(Paint.fit(d, desc(m), cw - 100), cx + 50, py + 49, Theme.DIM, false);
         if (m.keyHint != null) d.text("단축키: " + m.keyHint + " (조작 설정에서 바꿀 수 있어요)", cx + 50, py + 60, Theme.FAINT, false);
         boolean th = Paint.in(mx, my, px + pw - 44, py + 36, 30, 15);
         Paint.toggle(d, px + pw - 42, py + 37, 28, 13, t, th);

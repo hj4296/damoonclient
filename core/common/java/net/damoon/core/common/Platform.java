@@ -36,4 +36,7 @@ public interface Platform {
 
     /** FPS 부스트 설정을 게임 옵션에 적용 (on=false 면 원래대로) */
     void applyFpsBoost(boolean on);
+
+    /** 이 모드(모드 아이디)가 설치되어 있는지 */
+    boolean hasMod(String id);
 }

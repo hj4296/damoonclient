@@ -22,7 +22,14 @@
     "PlayerInfoMixin",
     "IntegratedServerMixin",
     "LanServerListMixin",
-    "ClientHandshakeMixin"
+    "ClientHandshakeMixin",
+    "CullableMixin",
+    "ClientLevelMixin",
+    "EntityLightMixin",
+    "ParticleLightMixin",
+    "LightCacheMixin",
+    "LivingAccessor",
+    "LevelRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

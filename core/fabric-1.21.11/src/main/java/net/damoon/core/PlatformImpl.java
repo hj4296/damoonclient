@@ -47,6 +47,8 @@ public final class PlatformImpl implements Platform {
 
     @Override public void quit() { mc().stop(); }
 
+    @Override public boolean hasMod(String id) { return FabricLoader.getInstance().isModLoaded(id); }
+
     @Override public boolean hasCapes() { return FabricLoader.getInstance().isModLoaded("allcapes"); }
 
     @Override

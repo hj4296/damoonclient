@@ -17,6 +17,10 @@
     "NetworkPlayerInfoMixin",
     "IntegratedServerMixin",
     "LanServerListMixin",
-    "NetHandlerLoginClientMixin"
+    "NetHandlerLoginClientMixin",
+    "CullableMixin",
+    "LivingAccessor",
+    "WorldMixin",
+    "EntityLightMixin"
   ]
 }

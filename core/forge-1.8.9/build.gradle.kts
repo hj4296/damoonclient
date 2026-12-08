@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "net.damoon"
-version = "1.1.0"
+version = "1.2.0"
 
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(8))
@@ -19,6 +19,13 @@ loom {
             // 개발 실행에서도 믹스인을 켬
             arg("--tweakClass", "org.spongepowered.asm.launch.MixinTweaker")
             property("mixin.debug.verbose", "true")
+            // 성능 측정용 창 크기: gradle runClient -PmcSize=427x240
+            (project.findProperty("mcSize") as String?)?.split("x")?.let {
+                arg("--width")
+                arg(it[0])
+                arg("--height")
+                arg(it[1])
+            }
         }
     }
     forge {

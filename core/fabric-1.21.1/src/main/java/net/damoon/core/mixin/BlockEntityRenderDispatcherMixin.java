@@ -1,5 +1,6 @@
 package net.damoon.core.mixin;
 
+import net.damoon.core.common.Occlusion;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.damoon.core.common.Perf;
 import net.minecraft.client.Camera;
@@ -23,11 +24,11 @@ public abstract class BlockEntityRenderDispatcherMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void damoon$distance(BlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
-        if (!Perf.blockEntities || camera == null) return;
+        if (!Perf.blockEntities && !Perf.occludeBlockEntities || camera == null) return;
         if (be instanceof BeaconBlockEntity || be instanceof TheEndGatewayBlockEntity) return;
         Vec3 c = camera.getPosition();
         BlockPos p = be.getBlockPos();
         double dx = p.getX() + 0.5 - c.x, dy = p.getY() + 0.5 - c.y, dz = p.getZ() + 0.5 - c.z;
-        if (Perf.cullBlockEntity(dx * dx + dy * dy + dz * dz)) ci.cancel();
+        if (Perf.cullBlockEntity(dx * dx + dy * dy + dz * dz) || Perf.occludeBlockEntities && Occlusion.hidden(be)) ci.cancel();
     }
 }

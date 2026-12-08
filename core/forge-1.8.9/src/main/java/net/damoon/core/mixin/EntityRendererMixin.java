@@ -1,6 +1,7 @@
 package net.damoon.core.mixin;
 
 import net.damoon.core.Freelook;
+import net.damoon.core.MotionBlur;
 import net.damoon.core.common.Cfg;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
@@ -17,6 +18,13 @@ public abstract class EntityRendererMixin {
     @Inject(method = "hurtCameraEffect", at = @At("HEAD"), cancellable = true)
     private void damoon$noHurtCam(float partialTicks, CallbackInfo ci) {
         if (Cfg.on("nohurtcam")) ci.cancel();
+    }
+
+    /** 모션 블러: 월드(손 포함)를 다 그린 직후, HUD를 그리기 전 */
+    @Inject(method = "updateCameraAndRender", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/EntityRenderer;renderWorld(FJ)V", shift = At.Shift.AFTER))
+    private void damoon$motionBlur(float partialTicks, long nanoTime, CallbackInfo ci) {
+        MotionBlur.afterWorld();
     }
 
     /* 자유 시점: 카메라 각도를 몸 대신 자유 시점 각도로 */

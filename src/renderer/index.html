@@ -97,6 +97,8 @@
             <label class="check"><input type="checkbox" name="optimize"> 첫 실행 때 최적화 모드 자동 설치</label>
             <label class="check" id="core-row"><input type="checkbox" name="damoonCore"> ✦ Damoon Core 사용 (메인 메뉴 · HUD · 줌 · 풀브라이트 · 오른쪽 Shift 메뉴)</label>
             <label class="check" id="capes-row"><input type="checkbox" name="capes"> ✦ 모든 망토 사용 (공식 망토 50종 골라 입기 · 이 기능을 쓰는 다른 사람에게도 보임 · 게임에서 J)</label>
+            <label class="check" id="oldanim-row"><input type="checkbox" name="oldAnim"> ⚔ 1.7 애니메이션 (칼 막기 · 블록히트 · 옛 휘두르기 모션)</label>
+            <p class="core-hint" id="oldanim-hint"></p>
             <div class="row gap">
               <button type="submit" class="primary">저장</button>
               <button type="button" id="btn-verify">파일 검증 후 실행</button>
@@ -127,6 +129,7 @@
       <label>모드로더 <div class="chips" id="new-loaders"></div></label>
       <label>로더 버전 <select id="new-loader-ver"></select></label>
       <label class="check"><input type="checkbox" id="new-opt" checked> 최적화 모드 자동 설치 (Sodium, Lithium, FerriteCore 등 — 버전에 맞는 것만)</label>
+      <label class="check"><input type="checkbox" id="new-oldanim" checked> ⚔ 1.7 애니메이션 켜기 (다문 코어 내장, 다른 버전은 맞는 모드 자동 설치)</label>
       <div class="row gap end">
         <button value="cancel">취소</button>
         <button id="new-create" class="primary" value="ok">만들기</button>

@@ -1,6 +1,9 @@
 package net.damoon.core.mixin;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.damoon.core.common.Perf;
+import org.joml.Vector3f;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
@@ -17,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Map;
 import java.util.Queue;
 
-/** 다문 최적화: 파티클 최대 개수와 보이는 거리 제한 */
+/** 다문 최적화: 파티클 최대 개수와 보이는 거리 제한, 화면 뒤쪽 파티클은 그리지 않기 */
 @Mixin(ParticleEngine.class)
 public abstract class ParticleEngineMixin {
     @Shadow @Final private Map<ParticleRenderType, Queue<Particle>> particles;
@@ -37,5 +40,17 @@ public abstract class ParticleEngineMixin {
             d2 = dx * dx + dy * dy + dz * dz;
         }
         if (Perf.cullParticle(count, d2)) ci.cancel();
+    }
+
+    /** 화면 뒤쪽 파티클은 그리지 않기 (1.21.1 은 원래 시야 밖 파티클도 다 그림) */
+    @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/Particle;render(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/client/Camera;F)V"))
+    private void damoon$view(Particle particle, VertexConsumer buffer, Camera camera, float partialTick) {
+        if (Perf.particleView) {
+            Vec3 c = camera.getPosition();
+            Vector3f f = camera.getLookVector();
+            ParticleAccessor p = (ParticleAccessor) particle;
+            if (Perf.behindCamera(p.damoon$x() - c.x, p.damoon$y() - c.y, p.damoon$z() - c.z, f.x(), f.y(), f.z())) return;
+        }
+        particle.render(buffer, camera, partialTick);
     }
 }

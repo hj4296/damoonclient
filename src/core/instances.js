@@ -11,6 +11,7 @@ const fabric = require('./loaders/fabric');
 const forge = require('./loaders/forge');
 const mods = require('./mods');
 const damooncore = require('./damooncore');
+const oldanim = require('./oldanim');
 const { recommendedMemory, writeDefaultOptions } = require('./optimize');
 const { buildArgs, launch, redact } = require('./launch');
 
@@ -36,14 +37,14 @@ function save(inst) {
   return inst;
 }
 
-function create({ name, mc, loader = 'vanilla', loaderVersion = null, optimize = true }) {
+function create({ name, mc, loader = 'vanilla', loaderVersion = null, optimize = true, oldAnim = true }) {
   if (!LOADERS.includes(loader)) throw new Error(`지원하지 않는 로더: ${loader}`);
   let id = slug(name || `${mc}-${loader}`);
   while (fs.existsSync(P.instanceDir(id))) id += '-2';
   const inst = {
     id, name: name || `${mc} ${LOADER_NAMES[loader]}`, mc, loader, loaderVersion,
     versionId: loader === 'vanilla' ? mc : null,
-    optimize, damoonCore: true, capes: true, memoryMb: recommendedMemory(mc), jvmArgs: '', javaPath: '',
+    optimize, damoonCore: true, capes: true, oldAnim, memoryMb: recommendedMemory(mc), jvmArgs: '', javaPath: '',
     width: 0, height: 0, server: '', created: Date.now(), lastPlayed: 0,
   };
   save(inst);
@@ -153,6 +154,12 @@ async function prepare(id, { onProgress = () => {}, onLog = () => {}, needJava =
   let core = false;
   try { core = await damooncore.ensure(inst, gameDir, s => onLog(s + '\n')); }
   catch (e) { onLog(`Damoon Core 설치 실패: ${e.message}\n`); }
+
+  // 1.7 애니메이션: 다문 코어가 있으면 코어 기능, 없으면 이 버전에 맞는 모드
+  try {
+    const patch = await oldanim.ensure(inst, gameDir, { core, onLog: s => onLog(s + '\n') });
+    if (Object.keys(patch).length) inst = save({ ...inst, ...patch });
+  } catch (e) { onLog(`1.7 애니메이션 준비 실패: ${e.message}\n`); }
   return { inst, gameDir, java, core };
 }
 

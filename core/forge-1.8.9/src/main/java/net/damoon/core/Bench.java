@@ -4,7 +4,9 @@ import net.damoon.core.common.Cfg;
 import net.damoon.core.common.Damoon;
 import net.damoon.core.common.Perf;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityCreeper;
@@ -17,6 +19,8 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumParticleTypes;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -32,7 +36,9 @@ import java.util.Random;
  */
 final class Bench {
     private static final boolean ENABLED = Boolean.getBoolean("damoon.bench");
-    private static final int WARM = 80, MEASURE = 200, ROUNDS = 2;
+    private static final int WARM = 80, MEASURE = 200, ROUNDS = 3;
+    /** 첫 구간 앞에 더 기다릴 틱 (청크·셰이더 로딩이 끝나도록) */
+    private static final int FIRST_WARM = 300;
 
     private static int ticks, stage = -1, stageTicks;
     private static final List<Integer> samples = new ArrayList<Integer>();
@@ -47,17 +53,51 @@ final class Bench {
         if (ENABLED) Damoon.log("성능 측정 모드: 월드에 들어가면 자동으로 시작합니다", null);
     }
 
+    /** 프로파일링용: 한 상태(on/off)로 계속 유지 */
+    private static final String HOLD = System.getProperty("damoon.bench.hold");
+    /** 유지 모드에서 기능 시연 (화면 확인용): block, fire, hurt, freelook 를 쉼표로 */
+    private static final String DEMO = System.getProperty("damoon.bench.demo", "");
+    private static boolean demoTurned;
+    /** 유지 모드에서 틱마다 카메라를 돌릴 각도 (모션 블러 확인용) */
+    private static final float SPIN = Float.parseFloat(System.getProperty("damoon.bench.spin", "0"));
+    private static int menuTicks;
+    private static boolean joined;
+
     static void tick(Minecraft mc) {
-        if (!ENABLED || mc.theWorld == null || mc.thePlayer == null) return;
+        if (!ENABLED) return;
+        if (mc.theWorld == null) {
+            // 측정용 월드(시드 고정)를 자동으로 만들거나 열어서 매번 같은 곳에서 잼
+            if (!joined && mc.currentScreen != null && ++menuTicks > 60) {
+                joined = true;
+                WorldSettings ws = new WorldSettings(20261208L, WorldSettings.GameType.CREATIVE, true, false, WorldType.DEFAULT);
+                ws.enableCommands();
+                mc.launchIntegratedServer("damoon-bench", "damoon-bench", ws);
+            }
+            return;
+        }
+        if (mc.thePlayer == null) return;
+        // 가상 화면에서는 창이 늘 초점을 잃은 상태라, 일시정지 메뉴가 뜨지 않게 함
+        mc.gameSettings.pauseOnLostFocus = false;
         if (mc.currentScreen != null) mc.displayGuiScreen(null);
         ticks++;
-        if (stage >= 0 && stage < ROUNDS * 2) particles(mc);
+        if (stage >= 0 && stage < ROUNDS * 2 && DEMO.isEmpty()) particles(mc);
         if (stage == -1) {
+            if (ticks == 40) freezeWorld(mc);
             if (ticks < 200) return;
-            scene(mc);
+            if (DEMO.isEmpty()) scene(mc);
+            else look(mc);
             stage = 0;
-            stageTicks = 0;
-            set(false);
+            stageTicks = HOLD == null ? -FIRST_WARM : 0;
+            set(HOLD != null && HOLD.equals("on"));
+            return;
+        }
+        if (HOLD != null) {
+            if (SPIN != 0) {
+                mc.thePlayer.prevRotationYaw = mc.thePlayer.rotationYaw;
+                mc.thePlayer.rotationYaw += SPIN;
+            }
+            if (!DEMO.isEmpty()) demo(mc);
+            if (++stageTicks % 100 == 0) line("유지(" + HOLD + "): " + Minecraft.getDebugFPS() + " FPS");
             return;
         }
         if (stage >= ROUNDS * 2) return;
@@ -85,8 +125,66 @@ final class Bench {
         Damoon.platform.applyFpsBoost(on && Cfg.on("fpsboost"));
     }
 
+    /** 매번 같은 조건: 낮 12시로 고정, 맑은 날씨, 몹 생성 끄기, 서버가 만든 몹 치우기 (서버 스레드에서) */
+    private static void freezeWorld(final Minecraft mc) {
+        final net.minecraft.server.integrated.IntegratedServer server = mc.getIntegratedServer();
+        if (server == null) return;
+        server.addScheduledTask(new Runnable() {
+            @Override
+            public void run() {
+                for (net.minecraft.world.WorldServer ws : server.worldServers) {
+                    ws.getGameRules().setOrCreateGameRule("doDaylightCycle", "false");
+                    ws.getGameRules().setOrCreateGameRule("doMobSpawning", "false");
+                    ws.setWorldTime(6000);
+                    ws.getWorldInfo().setRaining(false);
+                    ws.getWorldInfo().setThundering(false);
+                    ws.getWorldInfo().setCleanWeatherTime(1000000);
+                    for (Entity e : new ArrayList<Entity>(ws.loadedEntityList)) {
+                        if (e instanceof net.minecraft.entity.EntityLiving) e.setDead();
+                    }
+                }
+            }
+        });
+    }
+
+    private static void look(Minecraft mc) {
+        mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = 0;
+        mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 8;
+    }
+
+    /** 기능 시연: 칼 막기 + 블록히트, 불 붙기, 맞는 흔들림, 자유 시점 */
+    private static void demo(Minecraft mc) {
+        EntityPlayerSP p = mc.thePlayer;
+        if (DEMO.contains("block")) {
+            // 서버 쪽 인벤토리에도 넣어야 서버가 빈손으로 되돌리지 않음
+            if (stageTicks == 0) {
+                final net.minecraft.server.integrated.IntegratedServer server = mc.getIntegratedServer();
+                if (server != null) server.addScheduledTask(new Runnable() {
+                    @Override
+                    public void run() {
+                        for (Object o : server.getConfigurationManager().playerEntityList) {
+                            net.minecraft.entity.player.EntityPlayerMP pl = (net.minecraft.entity.player.EntityPlayerMP) o;
+                            pl.inventory.setInventorySlotContents(pl.inventory.currentItem, new ItemStack(Items.diamond_sword));
+                        }
+                    }
+                });
+            }
+            if (p.getCurrentEquippedItem() == null) p.inventory.mainInventory[p.inventory.currentItem] = new ItemStack(Items.diamond_sword);
+            KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(), true);
+            if (stageTicks % 6 == 0) p.swingItem();
+        }
+        if (DEMO.contains("fire")) p.setFire(5);
+        if (DEMO.contains("hurt") && stageTicks % 12 == 0) p.performHurtAnimation();
+        if (DEMO.contains("freelook")) {
+            KeyBinding.setKeyBindState(DamoonCore.freelookKey.getKeyCode(), true);
+            if (!demoTurned && Freelook.active()) demoTurned = Freelook.turn(400, 0);
+        }
+    }
+
     private static void scene(Minecraft mc) {
         WorldClient w = mc.theWorld;
+        mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = 0;
+        mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 8;
         double px = mc.thePlayer.posX, pz = mc.thePlayer.posZ;
         int id = -100000, mobs = 0, items = 0, chests = 0;
         for (int i = 0; i < 700; i++) {
