@@ -34,7 +34,10 @@ public final class DamoonScreen extends Screen {
     }
 
     @Override
-//#if MC >= 1.20
+//#if MC >= 26.4
+    public void render(GuiGraphics g) {
+        ui.render(new DrawImpl(g), g.mouseX(), g.mouseY(), g.partialTicks());
+//#elseif MC >= 1.20
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         ui.render(new DrawImpl(g), mouseX, mouseY, partialTick);
 //#elseif MC >= 1.16
@@ -48,7 +51,11 @@ public final class DamoonScreen extends Screen {
 //#if MC >= 1.20.2
 
     @Override
+//#if MC >= 26.4
+    public void renderBackground(GuiGraphics g) {
+//#else
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+//#endif
         // 배경은 공통 화면이 직접 그림
     }
 //#endif

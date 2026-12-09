@@ -4,7 +4,12 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
+//#if MC >= 26.4
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+//#else
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//#endif
 import net.minecraft.resources.Identifier;
 
 import java.io.InputStream;
@@ -33,11 +38,7 @@ public final class Assets {
         try (InputStream in = Assets.class.getResourceAsStream("/assets/damoon/textures/gui/" + name + ".png")) {
             if (in == null) throw new IllegalStateException("jar 안에 그림이 없음");
             NativeImage img = NativeImage.read(in);
-//#if MC >= 1.21.5
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "damoon " + name, img));
-//#else
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(img));
-//#endif
+            register(id, "damoon " + name, img);
         } catch (Exception e) {
             DamoonCore.LOG.warn("[Damoon] 그림 {} 을 불러오지 못했어요", name, e);
         }
@@ -81,5 +82,16 @@ public final class Assets {
         }
         LANGS.put(code, m);
         return m;
+    }
+
+    /** 메모리 속 그림을 게임 텍스처로 등록 (같은 이름이면 바꿔 끼움) */
+    static void register(Identifier id, String label, NativeImage img) {
+//#if MC >= 26.4
+        Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(TextureResources.from2dImage(() -> label, img)));
+//#elseif MC >= 1.21.5
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> label, img));
+//#else
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(img));
+//#endif
     }
 }

@@ -28,7 +28,10 @@ import net.minecraft.client.DeltaTracker;
 //#endif
 public abstract class GuiMixin {
     /** 다문 HUD: 게임 HUD 를 다 그린 뒤 맨 위에 */
-//#if MC >= 26.1
+//#if MC >= 26.4
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void damoon$hud(GuiGraphics g, CallbackInfo ci) { DamoonCore.hud(new DrawImpl(g)); }
+//#elseif MC >= 26.1
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void damoon$hud(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) { DamoonCore.hud(new DrawImpl(g)); }
 //#elseif MC >= 1.21
@@ -46,7 +49,12 @@ public abstract class GuiMixin {
 //#endif
 
     /** 십자선 꾸미기가 켜져 있으면 기본 십자선은 그리지 않음 (다문 HUD 가 그림) */
-//#if MC >= 26.1
+//#if MC >= 26.4
+    @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+    private void damoon$crosshair(GuiGraphics g, CallbackInfo ci) {
+        if (hideCrosshair()) ci.cancel();
+    }
+//#elseif MC >= 26.1
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void damoon$crosshair(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
         if (hideCrosshair()) ci.cancel();

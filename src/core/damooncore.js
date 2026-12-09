@@ -6,15 +6,38 @@ const fs = require('fs');
 const path = require('path');
 const { download } = require('./http');
 const mods = require('./mods');
+const { compareMc } = require('./versions');
 
 const releaseBase = () => process.env.DAMOON_CORE_URL || 'https://github.com/hj4296/damoonclient/releases/latest/download/';
 
-// "로더@MC버전" → 릴리스 파일 이름
-const SUPPORTED = {
-  'forge@1.8.9': 'damoon-core-forge-1.8.9.jar',
-  'fabric@1.21.1': 'damoon-core-fabric-1.21.1.jar',
-  'fabric@1.21.11': 'damoon-core-fabric-1.21.11.jar',
-};
+// 다문 코어가 들어가는 버전: [로더, 가장 낮은 MC, 가장 높은 MC, 릴리스 파일 이름]
+// 한 파일이 버전 묶음 하나를 맡음 (예: 1.20.3~1.20.4 → damoon-core-fabric-1.20.4.jar)
+const RANGES = [
+  ['forge', '1.8.9', '1.8.9', 'damoon-core-forge-1.8.9.jar'],
+  ['fabric', '1.14', '1.14.4', 'damoon-core-fabric-1.14.4.jar'],
+  ['fabric', '1.15', '1.15.2', 'damoon-core-fabric-1.15.2.jar'],
+  ['fabric', '1.16', '1.16.5', 'damoon-core-fabric-1.16.5.jar'],
+  ['fabric', '1.17', '1.17.1', 'damoon-core-fabric-1.17.1.jar'],
+  ['fabric', '1.18', '1.18.2', 'damoon-core-fabric-1.18.2.jar'],
+  ['fabric', '1.19', '1.19.2', 'damoon-core-fabric-1.19.2.jar'],
+  ['fabric', '1.19.3', '1.19.3', 'damoon-core-fabric-1.19.3.jar'],
+  ['fabric', '1.19.4', '1.19.4', 'damoon-core-fabric-1.19.4.jar'],
+  ['fabric', '1.20', '1.20.1', 'damoon-core-fabric-1.20.1.jar'],
+  ['fabric', '1.20.2', '1.20.2', 'damoon-core-fabric-1.20.2.jar'],
+  ['fabric', '1.20.3', '1.20.4', 'damoon-core-fabric-1.20.4.jar'],
+  ['fabric', '1.20.5', '1.20.6', 'damoon-core-fabric-1.20.6.jar'],
+  ['fabric', '1.21', '1.21.1', 'damoon-core-fabric-1.21.1.jar'],
+  ['fabric', '1.21.2', '1.21.3', 'damoon-core-fabric-1.21.3.jar'],
+  ['fabric', '1.21.4', '1.21.4', 'damoon-core-fabric-1.21.4.jar'],
+  ['fabric', '1.21.5', '1.21.5', 'damoon-core-fabric-1.21.5.jar'],
+  ['fabric', '1.21.6', '1.21.8', 'damoon-core-fabric-1.21.8.jar'],
+  ['fabric', '1.21.9', '1.21.10', 'damoon-core-fabric-1.21.10.jar'],
+  ['fabric', '1.21.11', '1.21.11', 'damoon-core-fabric-1.21.11.jar'],
+  ['fabric', '26.1', '26.1.2', 'damoon-core-fabric-26.1.2.jar'],
+  ['fabric', '26.2', '26.2', 'damoon-core-fabric-26.2.jar'],
+  ['fabric', '26.3', '26.3', 'damoon-core-fabric-26.3.jar'],
+  ['fabric', '26.4', '26.4', 'damoon-core-fabric-26.4.jar'],
+];
 // 모든 망토(공식 망토 고르기 + 다른 사용자에게 보이기) — 같은 버전들 지원
 const CAPES = {
   'forge@1.8.9': 'allcapes-forge-1.8.9.jar',
@@ -22,9 +45,15 @@ const CAPES = {
   'fabric@1.21.11': 'allcapes-fabric-1.21.11.jar',
 };
 
-function coreFile(loader, mc) { return SUPPORTED[`${loader}@${mc}`] || null; }
+const isRelease = (mc) => /^\d+(\.\d+)+$/.test(String(mc));
+function coreFile(loader, mc) {
+  if (!isRelease(mc)) return null; // 스냅샷은 지원 안 함
+  const r = RANGES.find(([l, lo, hi]) => l === loader && compareMc(mc, lo) >= 0 && compareMc(mc, hi) <= 0);
+  return r ? r[3] : null;
+}
 function capesFile(loader, mc) { return CAPES[`${loader}@${mc}`] || null; }
-function supportedList() { return Object.keys(SUPPORTED).map(k => { const [loader, mc] = k.split('@'); return { loader, mc }; }); }
+// 화면용: 지원 범위 목록
+function supportedList() { return RANGES.map(([loader, min, max]) => ({ loader, min, max })); }
 
 const DAY = 24 * 3600 * 1000;
 
@@ -86,12 +115,15 @@ async function ensure(inst, gameDir, onLog = () => {}) {
       await ensureJar(dir, capes, '모든 망토', onLog);
     }
   }
-  // Fabric 버전은 Fabric API 필요
+  // Fabric 버전은 Fabric API도 같이 넣어 둠 (다른 모드들이 많이 씀)
   if (inst.loader === 'fabric') {
     const hasApi = mods.list(gameDir).some(m => /fabric-api/i.test(m.file) || /^Fabric API$/i.test(m.title));
-    if (!hasApi) await mods.install('fabric-api', { gameDir, mc: inst.mc, loader: inst.loader, onLog });
+    if (!hasApi) {
+      try { await mods.install('fabric-api', { gameDir, mc: inst.mc, loader: inst.loader, onLog }); }
+      catch (e) { onLog(`✦ Fabric API를 받지 못했어요 (다문 코어는 없어도 돌아가요): ${e.message}`); }
+    }
   }
   return core;
 }
 
-module.exports = { ensure, coreFile, capesFile, supportedList, SUPPORTED, CAPES };
+module.exports = { ensure, coreFile, capesFile, supportedList, RANGES, CAPES };

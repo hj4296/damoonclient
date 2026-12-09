@@ -37,7 +37,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemInHandRenderer.class)
 public abstract class ItemInHandRendererMixin {
 
-//#if MC >= 1.21.11
+//#if MC >= 26.4
+    @Shadow
+    protected abstract void swingArmWithItem(float swingProgress, PoseStack poseStack, int side, HumanoidArm arm);
+//#elseif MC >= 1.21.11
     @Shadow
     protected abstract void swingArm(float swingProgress, PoseStack poseStack, int side, HumanoidArm arm);
 //#elseif MC >= 1.21.4
@@ -134,6 +137,15 @@ public abstract class ItemInHandRendererMixin {
             return;
         }
         this.applyItemArmTransform(pose, arm, equip);
+//#elseif MC >= 26.4
+    /** 칼 휘두르기(WHACK) 모션 (26.4부터 휘두르기 종류별 함수 안에서 부름). 막는 중이면 회전만 (블록히트) */
+    @Redirect(method = "applyItemSwingAnimation", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;swingArmWithItem(FLcom/mojang/blaze3d/vertex/PoseStack;ILnet/minecraft/world/entity/HumanoidArm;)V"))
+    private void damoon$blockHitSwing(ItemInHandRenderer self, float swing, PoseStack pose, int side, HumanoidArm arm) {
+        if (!damoon$blocking || !Cfg.flag("oldanim", "blockhit")) {
+            this.swingArmWithItem(swing, pose, side, arm);
+            return;
+        }
 //#else
     /**
      * 칼 휘두르기(WHACK) 모션. 막는 중이면 1.7처럼 팔을 옮기지 않고 회전만 해서

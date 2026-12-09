@@ -252,6 +252,21 @@ t('최적화 프리셋', () => {
   assert.strictEqual(core.coreFile('fabric', '1.21.1'), 'damoon-core-fabric-1.21.1.jar');
   assert.strictEqual(core.coreFile('fabric', '1.21.11'), 'damoon-core-fabric-1.21.11.jar');
   assert.strictEqual(core.coreFile('fabric', '1.8.9'), null);
+  // 버전 묶음: 한 파일이 여러 버전을 맡음
+  assert.strictEqual(core.coreFile('fabric', '1.20.3'), 'damoon-core-fabric-1.20.4.jar');
+  assert.strictEqual(core.coreFile('fabric', '1.21.2'), 'damoon-core-fabric-1.21.3.jar');
+  assert.strictEqual(core.coreFile('fabric', '1.21.10'), 'damoon-core-fabric-1.21.10.jar');
+  assert.strictEqual(core.coreFile('fabric', '1.14'), 'damoon-core-fabric-1.14.4.jar');
+  assert.strictEqual(core.coreFile('fabric', '26.1.1'), 'damoon-core-fabric-26.1.2.jar');
+  assert.strictEqual(core.coreFile('fabric', '26.4'), 'damoon-core-fabric-26.4.jar');
+  assert.strictEqual(core.coreFile('fabric', '1.13.2'), null, '패브릭은 1.14부터');
+  assert.strictEqual(core.coreFile('fabric', '25w14a'), null, '스냅샷은 지원 안 함');
+  assert.strictEqual(core.coreFile('neoforge', '1.21.1'), null);
+  // 모든 묶음이 빈틈 없이 이어지고 파일 이름이 그 묶음의 마지막 버전
+  for (const [l, lo, hi, f] of core.RANGES) {
+    assert.ok(compareMc(lo, hi) <= 0, `${l} ${lo}~${hi}`);
+    assert.strictEqual(f, `damoon-core-${l}-${hi}.jar`);
+  }
   assert.strictEqual(core.capesFile('forge', '1.8.9'), 'allcapes-forge-1.8.9.jar');
   assert.strictEqual(core.capesFile('fabric', '1.21.11'), 'allcapes-fabric-1.21.11.jar');
   assert.strictEqual(core.capesFile('fabric', '26.3'), null);

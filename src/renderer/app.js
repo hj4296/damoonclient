@@ -11,7 +11,21 @@ const LOADER_NAMES = { vanilla: '바닐라', fabric: 'Fabric', quilt: 'Quilt', f
 const headUrl = (uuid) => `https://mc-heads.net/avatar/${uuid}/32`;
 
 const state = { instances: [], current: null, logs: {}, info: null, accounts: { accounts: [] }, search: { q: '', offset: 0 }, core: [] };
-const coreFor = (mc, loader) => state.core.find(c => c.mc === mc && (!loader || c.loader === loader));
+// 마인크래프트 버전 비교 (1.21.11 > 1.21.2, 26.1 > 1.21.11)
+const cmpMc = (a, b) => {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
+  return 0;
+};
+const coreFor = (mc, loader) => /^\d+(\.\d+)+$/.test(mc)
+  ? state.core.find(c => cmpMc(mc, c.min) >= 0 && cmpMc(mc, c.max) <= 0 && (!loader || c.loader === loader)) : undefined;
+// 지원 범위 요약 (로더별 가장 낮은 버전~가장 높은 버전)
+const coreSummary = () => Object.entries(state.core.reduce((m, c) => {
+  const r = m[c.loader] || (m[c.loader] = { min: c.min, max: c.max });
+  if (cmpMc(c.min, r.min) < 0) r.min = c.min;
+  if (cmpMc(c.max, r.max) > 0) r.max = c.max;
+  return m;
+}, {})).map(([l, r]) => `${LOADER_NAMES[l]} ${r.min === r.max ? r.min : `${r.min}~${r.max}`}`).join(', ');
 
 function toast(msg, err = false) {
   const t = $('#toast');
@@ -271,7 +285,7 @@ async function refreshLoaders() {
     hint.textContent = `✦ ${mc} ${LOADER_NAMES[core.loader]}: Damoon 메인 메뉴 · HUD · 줌 · 풀브라이트 자동 포함`;
   } else {
     hint.className = 'core-hint off';
-    hint.textContent = `✦ Damoon Core(게임 안 기능)는 ${state.core.map(c => `${c.mc} ${LOADER_NAMES[c.loader]}`).join(', ')}에서 지원됩니다`;
+    hint.textContent = `✦ Damoon Core(게임 안 기능)는 ${coreSummary()}에서 지원됩니다`;
   }
   const order = ['vanilla', 'fabric', 'forge', 'neoforge', 'quilt', 'legacy-fabric'];
   if (!nw.available[nw.loader]?.length) nw.loader = 'vanilla';

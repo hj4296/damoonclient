@@ -3,7 +3,6 @@ package net.damoon.core;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.damoon.core.common.Offline;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 //#if MC >= 1.21.9
 import net.minecraft.core.ClientAsset;
@@ -62,11 +61,7 @@ public final class OfflineSkin {
         if (png == null) return false;
         try {
             NativeImage image = NativeImage.read(new ByteArrayInputStream(png));
-//#if MC >= 1.21.5
-            Minecraft.getInstance().getTextureManager().register(ID, new DynamicTexture(() -> "damoon offline skin", image));
-//#else
-            Minecraft.getInstance().getTextureManager().register(ID, new DynamicTexture(image));
-//#endif
+            Assets.register(ID, "damoon offline skin", image);
             loaded = true;
         } catch (Exception e) {
             DamoonCore.LOG.warn("[Damoon] 올린 스킨을 불러오지 못했어요", e);
