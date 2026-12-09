@@ -40,6 +40,9 @@ final class Bench {
     private static final int WARM = 80, MEASURE = 200, ROUNDS = 3;
     /** 첫 구간 앞에 더 기다릴 틱 (청크·셰이더 로딩이 끝나도록) */
     private static final int FIRST_WARM = 300;
+    /** 장면: mobs(몹·아이템·상자·파티클이 많은 장면, 기본) / terrain(지형만) */
+    private static final String SCENE = System.getProperty("damoon.bench.scene", "mobs");
+    private static boolean terrain() { return "terrain".equals(SCENE); }
 
     private static int ticks, stage = -1, stageTicks;
     private static final List<Integer> samples = new ArrayList<Integer>();
@@ -81,7 +84,7 @@ final class Bench {
         mc.gameSettings.pauseOnLostFocus = false;
         if (mc.currentScreen != null && !DEMO.contains("menu")) mc.displayGuiScreen(null);
         ticks++;
-        if (stage >= 0 && stage < ROUNDS * 2 && DEMO.isEmpty()) particles(mc);
+        if (stage >= 0 && stage < ROUNDS * 2 && DEMO.isEmpty() && !terrain()) particles(mc);
         if (stage == -1) {
             if (ticks == 40) freezeWorld(mc);
             if (ticks < 200) return;
@@ -111,7 +114,8 @@ final class Bench {
             double avg = samples.isEmpty() ? 0 : total / samples.size();
             sum[on ? 1 : 0] += avg;
             count[on ? 1 : 0]++;
-            line(String.format("%d회차 최적화 %s: 평균 %.1f FPS %s", stage / 2 + 1, on ? "켬" : "끔", avg, samples));
+            line(String.format("%d회차 최적화 %s: 평균 %.1f FPS %s%s", stage / 2 + 1, on ? "켬" : "끔", avg, samples,
+                    on ? String.format(" (월드 해상도 %d%%)", Math.round(net.damoon.core.common.RenderScale.current() * 100)) : ""));
             samples.clear();
             stage++;
             stageTicks = 0;
@@ -179,6 +183,12 @@ final class Bench {
         WorldClient w = mc.theWorld;
         mc.thePlayer.rotationYaw = mc.thePlayer.prevRotationYaw = 0;
         mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 8;
+        if (terrain()) {
+            // 지형만: 조금 내려다봄 (블록 그리기 성능)
+            mc.thePlayer.rotationPitch = mc.thePlayer.prevRotationPitch = 20;
+            line("장면: 지형만, 시야 " + mc.gameSettings.renderDistanceChunks + "청크 (" + Damoon.platform.mcVersion() + ")");
+            return;
+        }
         double px = mc.thePlayer.posX, pz = mc.thePlayer.posZ;
         int id = -100000, mobs = 0, items = 0, chests = 0;
         for (int i = 0; i < 700; i++) {

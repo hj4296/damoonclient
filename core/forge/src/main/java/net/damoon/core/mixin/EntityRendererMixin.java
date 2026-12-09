@@ -3,6 +3,7 @@ package net.damoon.core.mixin;
 import net.damoon.core.Freelook;
 import net.damoon.core.MotionBlur;
 import net.damoon.core.OldSneak;
+import net.damoon.core.RenderScaler;
 import net.damoon.core.common.Cfg;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
@@ -21,10 +22,18 @@ public abstract class EntityRendererMixin {
         if (Cfg.on("nohurtcam")) ci.cancel();
     }
 
-    /** 모션 블러: 월드(손 포함)를 다 그린 직후, HUD를 그리기 전 */
+    /** 렌더 해상도 자동 조절: 월드를 그리기 직전에 작은 화면 버퍼로 바꿈 */
+    @Inject(method = "updateCameraAndRender", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/EntityRenderer;renderWorld(FJ)V"))
+    private void damoon$scaleBegin(float partialTicks, long nanoTime, CallbackInfo ci) {
+        RenderScaler.begin();
+    }
+
+    /** 모션 블러: 월드(손 포함)를 다 그린 직후, HUD를 그리기 전 (먼저 렌더 해상도 조절을 끝내 원래 버퍼로 되돌림) */
     @Inject(method = "updateCameraAndRender", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/EntityRenderer;renderWorld(FJ)V", shift = At.Shift.AFTER))
     private void damoon$motionBlur(float partialTicks, long nanoTime, CallbackInfo ci) {
+        RenderScaler.end();
         MotionBlur.afterWorld();
     }
 

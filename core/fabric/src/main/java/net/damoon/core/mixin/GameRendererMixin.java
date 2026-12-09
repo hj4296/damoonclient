@@ -4,6 +4,7 @@ package net.damoon.core.mixin;
 import com.mojang.blaze3d.vertex.PoseStack;
 //#endif
 import net.damoon.core.MotionBlur;
+import net.damoon.core.RenderScaler;
 //#if MC < 1.21.11
 import net.damoon.core.OldSneak;
 //#endif
@@ -55,7 +56,29 @@ public abstract class GameRendererMixin {
         if (Cfg.on("nohurtcam")) ci.cancel();
     }
 
-    /** 모션 블러: 월드(손 포함)를 다 그린 직후, GUI를 그리기 전 */
+    /** 렌더 해상도 자동 조절: 월드를 그리기 직전에 작은 버퍼로 바꿈 */
+//#if MC >= 26.3
+    @Inject(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V"))
+    private void damoon$scaleBegin(CallbackInfo ci) {
+//#elseif MC >= 1.21
+    @Inject(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"))
+    private void damoon$scaleBegin(DeltaTracker deltaTracker, boolean tick, CallbackInfo ci) {
+//#else
+//#if MC >= 1.20.5 || MC < 1.15
+    @Inject(method = "render(FJZ)V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(FJ)V"))
+//#else
+    @Inject(method = "render(FJZ)V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(FJLcom/mojang/blaze3d/vertex/PoseStack;)V"))
+//#endif
+    private void damoon$scaleBegin(float partialTick, long nanos, boolean tick, CallbackInfo ci) {
+//#endif
+        RenderScaler.begin(Minecraft.getInstance());
+    }
+
+    /** 모션 블러: 월드(손 포함)를 다 그린 직후, GUI를 그리기 전 (먼저 렌더 해상도 조절을 끝내 원래 버퍼로 되돌림) */
 //#if MC >= 26.3
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V", shift = At.Shift.AFTER))
@@ -74,6 +97,7 @@ public abstract class GameRendererMixin {
 //#endif
     private void damoon$motionBlur(float partialTick, long nanos, boolean tick, CallbackInfo ci) {
 //#endif
+        RenderScaler.end(Minecraft.getInstance());
         MotionBlur.afterLevel(Minecraft.getInstance());
 //#if MC < 1.21.11
     }

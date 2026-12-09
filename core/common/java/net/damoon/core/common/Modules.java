@@ -97,6 +97,12 @@ public final class Modules {
                 .add(Setting.bool("biomeblend", "바이옴 색 섞기 끄기", true).only("!1.8.9~1.12.2"))
                 .add(Setting.bool("vbo", "VBO 켜기 (그래픽 카드로 빠르게)", true).only("1.8.9~1.12.2"))
                 .add(Setting.bool("smooth", "부드러운 조명 끄기", false).only("1.8.9~1.12.2"));
+        mod("renderscale", "렌더 해상도 자동 조절", "FPS가 목표보다 낮으면 월드만 조금 낮은 해상도로 그려서 FPS를 크게 올려요. HUD·글자는 그대로 또렷해요", Category.PERF, Icons.MONITOR, true)
+                .recommended()
+                .add(Setting.bool("auto", "자동 조절", true))
+                .add(Setting.slider("target", "목표 FPS", 30, 240, 10, 60, " FPS"))
+                .add(Setting.slider("min", "가장 낮은 해상도 (자동)", 30, 100, 5, 60, "%"))
+                .add(Setting.slider("fixed", "고정 해상도 (자동을 끄면)", 30, 100, 5, 100, "%"));
         mod("fastrender", "빠른 그리기 엔진", "몹·파티클 밝기 계산을 틱마다 한 번으로 줄이고, 쓸데없는 화면 덧그리기를 건너뛰어요", Category.PERF, Icons.CHIP, true)
                 .recommended();
         mod("entitydist", "엔티티 거리 제한", "멀리 있는 몹·아이템은 그리지 않아서 FPS를 올려요", Category.PERF, Icons.MOB, true)

@@ -64,6 +64,8 @@ public final class Smoke {
                 if (mc.level != null && mc.player != null) {
                     log("joined");
                     wait = 300; stage = 4;
+                    // 성능 측정도 켜져 있으면 여기서 시험 모드는 멈추고 측정에 맡김 (측정이 끝나면 게임을 닫음)
+                    if (Boolean.getBoolean("damoon.bench")) stage = -1;
                     return;
                 }
                 if (++tries > 3000) throw new IllegalStateException("월드에 들어가지 못함");
@@ -97,6 +99,12 @@ public final class Smoke {
             AbstractButton b = (AbstractButton) l;
             if (!b.active || !DamoonCore.isKey(b, "selectWorld.create")) continue;
             log("press " + mc.screen.getClass().getSimpleName());
+//#if MC >= 1.20.2
+            // 측정할 때는 매번 같은 지형이 나오게 시드를 고정
+            String seed = System.getProperty("damoon.smoke.seed");
+            if (seed != null && mc.screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen)
+                ((net.minecraft.client.gui.screens.worldselection.CreateWorldScreen) mc.screen).getUiState().setSeed(seed);
+//#endif
 //#if MC >= 1.21.9
             b.onPress(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
 //#else
