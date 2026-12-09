@@ -2,7 +2,7 @@
 // CI 전용 끝-끝 테스트: Damoon 런처 코드로 실제 버전·로더를 설치하고 게임을 실행합니다.
 // 사용법: node test/e2e-launch.js <loader> <mc> [damoon-core.jar] [allcapes.jar]
 // ※ 테스트용 이름으로 싱글플레이만 확인합니다 (CI 가상 머신 전용).
-//   E2E_OFFLINE=<닉네임> 이면 런처의 오프라인 계정으로 실행, E2E_SKIN=<png> 이면 그 스킨을 입힘
+//   E2E_OPTIMIZE=1 이면 최적화 모드팩도 설치, E2E_OFFLINE=<닉네임> 이면 런처의 오프라인 계정으로 실행, E2E_SKIN=<png> 이면 그 스킨을 입힘
 const fs = require('fs');
 const path = require('path');
 
@@ -24,7 +24,8 @@ const progress = p => {
 };
 
 (async () => {
-  let inst = instances.create({ name: `e2e ${loader} ${mc}`, mc, loader, optimize: false });
+  // E2E_OPTIMIZE=1 이면 실제 사용자처럼 최적화 모드팩(소듐 등)도 같이 설치해서 다문 코어와 충돌이 없는지 봄
+  let inst = instances.create({ name: `e2e ${loader} ${mc}`, mc, loader, optimize: process.env.E2E_OPTIMIZE === '1' });
   inst = instances.save({ ...inst, damoonCore: false, capes: false }); // 방금 빌드한 jar를 직접 넣음
   const gameDir = P.instanceDir(inst.id);
   fs.mkdirSync(path.join(gameDir, 'mods'), { recursive: true });
