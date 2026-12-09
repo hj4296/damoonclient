@@ -46,8 +46,6 @@ public final class Cfg {
             migrateJson(new File(configDir, "damoon.json"));
         }
         // 예전 설정 이름 옮기기
-        if (P.getProperty("on.oldblock") != null) P.setProperty("set.oldanim.block", P.getProperty("on.oldblock"));
-        if (P.getProperty("on.oldswing") != null) P.setProperty("set.oldanim.swing", P.getProperty("on.oldswing"));
         P.remove("on.oldblock");
         P.remove("on.oldswing");
         if (P.getProperty("zoomLevel") != null) {

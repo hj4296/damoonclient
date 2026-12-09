@@ -1,0 +1,85 @@
+# 버전마다 이름만 바뀐 것을 빌드할 때 바꿈 (위에서부터 차례로, 단어 단위)
+# 형식: 조건: 지금 이름 -> 그 버전의 이름
+# 소스는 1.8.9 이름으로 씀
+
+# 1.9: 패키지 옮김 (설명 문자열 안의 경로부터)
+MC >= 1.9: net/minecraft/util/BlockPos; -> net/minecraft/util/math/BlockPos;
+MC >= 1.9: net/minecraft/util/Vec3; -> net/minecraft/util/math/Vec3d;
+MC >= 1.9: net/minecraft/util/AxisAlignedBB; -> net/minecraft/util/math/AxisAlignedBB;
+MC >= 1.9: net/minecraft/util/MovingObjectPosition; -> net/minecraft/util/math/RayTraceResult;
+MC >= 1.9: net/minecraft/client/particle/EntityFX; -> net/minecraft/client/particle/Particle;
+MC >= 1.9: net/minecraft/client/particle/EffectRenderer; -> net/minecraft/client/particle/ParticleManager;
+MC >= 1.9: net.minecraft.util.BlockPos -> net.minecraft.util.math.BlockPos
+MC >= 1.9: net.minecraft.util.Vec3 -> net.minecraft.util.math.Vec3d
+MC >= 1.9: Vec3 -> Vec3d
+MC >= 1.9: net.minecraft.util.AxisAlignedBB -> net.minecraft.util.math.AxisAlignedBB
+MC >= 1.9: net.minecraft.util.MathHelper -> net.minecraft.util.math.MathHelper
+MC >= 1.9: net.minecraft.util.MovingObjectPosition -> net.minecraft.util.math.RayTraceResult
+MC >= 1.9: MovingObjectPosition -> RayTraceResult
+MC >= 1.9: net.minecraft.util.ChatComponentText -> net.minecraft.util.text.TextComponentString
+MC >= 1.9: ChatComponentText -> TextComponentString
+MC >= 1.9: net.minecraft.util.EnumChatFormatting -> net.minecraft.util.text.TextFormatting
+MC >= 1.9: EnumChatFormatting -> TextFormatting
+MC >= 1.9: net.minecraft.util.IChatComponent -> net.minecraft.util.text.ITextComponent
+MC >= 1.9: IChatComponent -> ITextComponent
+MC >= 1.9: net.minecraft.client.particle.EffectRenderer -> net.minecraft.client.particle.ParticleManager
+MC >= 1.9: EffectRenderer -> ParticleManager
+MC >= 1.9: net.minecraft.client.particle.EntityFX -> net.minecraft.client.particle.Particle
+MC >= 1.9: EntityFX -> Particle
+MC >= 1.9: net.minecraft.client.gui.GuiSelectWorld -> net.minecraft.client.gui.GuiWorldSelection
+MC >= 1.9: GuiSelectWorld -> GuiWorldSelection
+MC >= 1.9: net.minecraft.network.login.server.S01PacketEncryptionRequest -> net.minecraft.network.login.server.SPacketEncryptionRequest
+MC >= 1.9: S01PacketEncryptionRequest -> SPacketEncryptionRequest
+MC >= 1.9: .getWorldRenderer() -> .getBuffer()
+
+# 정점 버퍼: 1.9~1.11 VertexBuffer, 1.12 BufferBuilder
+MC >= 1.9 && MC < 1.12: net/minecraft/client/renderer/WorldRenderer; -> net/minecraft/client/renderer/VertexBuffer;
+MC >= 1.12: net/minecraft/client/renderer/WorldRenderer; -> net/minecraft/client/renderer/BufferBuilder;
+MC >= 1.9 && MC < 1.12: WorldRenderer -> VertexBuffer
+MC >= 1.12: WorldRenderer -> BufferBuilder
+
+MC >= 1.9: "newPosX" -> "interpTargetX"
+MC >= 1.9: "newPosY" -> "interpTargetY"
+MC >= 1.9: "newPosZ" -> "interpTargetZ"
+MC >= 1.9: "newRotationYaw" -> "interpTargetYaw"
+MC >= 1.9: "newRotationPitch" -> "interpTargetPitch"
+MC >= 1.9: .sendQueue -> .connection
+MC >= 1.9: .isUsingItem() -> .isHandActive()
+MC >= 1.9: .getHeldItem() -> .getHeldItemMainhand()
+MC >= 1.9: Items.diamond_sword -> Items.DIAMOND_SWORD
+MC >= 1.9: .getCurrentEquippedItem() -> .getHeldItemMainhand()
+
+# 1.9: 포지 이벤트 값이 함수로 (대입 먼저)
+MC >= 1.9: e.gui = new DamoonScreen(ui); -> e.setGui(new DamoonScreen(ui));
+MC >= 1.9: e.gui = new GuiMainMenu(); -> e.setGui(new GuiMainMenu());
+MC >= 1.9: e.gui -> e.getGui()
+MC >= 1.9: e.buttonList -> e.getButtonList()
+MC >= 1.9: e.partialTicks -> e.getPartialTicks()
+MC >= 1.9: e.buttonstate -> e.isButtonstate()
+MC >= 1.9: e.button -> e.getButton()
+MC >= 1.9: e.dwheel -> e.getDwheel()
+MC >= 1.9: e.type -> e.getType()
+MC >= 1.9: e.mouseX -> e.getMouseX()
+MC >= 1.9: e.mouseY -> e.getMouseY()
+MC >= 1.9: e.entityPlayer -> e.getEntityPlayer()
+MC >= 1.9: e.target -> e.getTarget()
+MC >= 1.9: e.entity -> e.getEntity()
+
+# 1.10: 이름 바뀜
+MC >= 1.10: thePlayer -> player
+MC >= 1.10: theWorld -> world
+MC >= 1.10: worldObj -> world
+MC >= 1.10: WorldSettings.GameType -> net.minecraft.world.GameType
+MC >= 1.10: MathHelper.clamp_float( -> MathHelper.clamp(
+
+# 1.11
+MC >= 1.11: fontRendererObj -> fontRenderer
+MC >= 1.11: .xCoord -> .x
+MC >= 1.11: .yCoord -> .y
+MC >= 1.11: .zCoord -> .z
+MC >= 1.11: .xPosition -> .x
+MC >= 1.11: .yPosition -> .y
+
+# 1.12
+MC >= 1.12: .mcDataDir -> .gameDir
+MC >= 1.12: .getDistanceSqToEntity( -> .getDistanceSq(

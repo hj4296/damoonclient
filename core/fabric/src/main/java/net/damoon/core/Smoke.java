@@ -19,7 +19,7 @@ import org.lwjgl.glfw.GLFW;
 public final class Smoke {
     public static final boolean ON = Boolean.getBoolean("damoon.smoke");
     /** 각 연결 지점이 실제로 불린 횟수 (믹스인이 이 버전에서 제대로 붙었는지) */
-    public static int hud, camera, worldRender, entityRender, hand;
+    public static int hud, camera, worldRender, entityRender;
     private static int stage, wait, tries, ticks;
 
     private Smoke() {}
@@ -82,7 +82,7 @@ public final class Smoke {
             case 6:
                 mc.setScreen(null);
                 log("done mc=" + Damoon.platform.mcVersion() + " hud=" + hud + " camera=" + camera + " world=" + worldRender
-                        + " entity=" + entityRender + " hand=" + hand + " ticks=" + ticks);
+                        + " entity=" + entityRender + " ticks=" + ticks);
                 stage = -1;
                 mc.stop();
                 break;

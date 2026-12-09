@@ -27,16 +27,12 @@ public final class Modules {
 
     static {
         // ---------- 전투 (맨 앞: 1.7 애니메이션은 필수) ----------
-        mod("oldanim", "1.7 애니메이션", "1.7 시절 웅크리기·칼 막기·블록히트·휘두르기 모션", Category.COMBAT, Icons.SWORD, true)
+        // 1.7 애니메이션 = 1.7 시절 웅크리기만 (손 동작·칼 막기 등은 바꾸지 않음)
+        mod("oldanim", "1.7 애니메이션", "1.7 시절처럼 웅크리기", Category.COMBAT, Icons.SNEAK, true)
                 .recommended()
                 // 1.8.9: 화면만 바뀜. 1.21: 웅크린 몸이 실제로 더 낮아서 화면을 올리면 조준도 같이 올려야 함 → 서버 판정에 닿으므로 기본은 끔
-                .add(Setting.bool("sneak", "1.7 웅크리기 (부드럽게 앉고 천천히 일어나기)", true).only("1.8.9"))
-                .add(Setting.bool("sneakheight", "1.7 웅크리기 (화면·조준이 조금만 내려감)", false).only("!1.8.9"))
-                .add(Setting.bool("block", "칼 막기 (우클릭)", true).only("!1.8.9,1.14.*"))
-                .add(Setting.bool("blockhit", "블록히트 (막으며 휘두르기)", true).only("!1.14.*"))
-                .add(Setting.bool("swing", "공격 쿨다운 모션 없애기", true).only("!1.8.9,1.14.*"))
-                .add(Setting.bool("armorred", "맞으면 갑옷도 빨갛게", true))
-                .add(Setting.bool("usingswing", "먹는 중·활 당기는 중에도 휘두르기 보이기", true).only("!1.14.*"));
+                .add(Setting.bool("sneak", "1.7 웅크리기 (부드럽게 앉고 천천히 일어나기)", true).only("1.8.9~1.12.2"))
+                .add(Setting.bool("sneakheight", "1.7 웅크리기 (화면·조준이 조금만 내려감)", false).only("!1.8.9~1.12.2"));
         mod("crosshair", "십자선 꾸미기", "모양·색·크기를 바꾼 나만의 십자선", Category.COMBAT, Icons.CROSSHAIR, false)
                 .add(Setting.choice("shape", "모양", 0, "십자", "점", "원", "십자 + 점", "T자"))
                 .add(Setting.color("color", "색", 0))
@@ -98,9 +94,9 @@ public final class Modules {
                 .add(Setting.bool("vsync", "수직 동기화 끄기", true))
                 .add(Setting.bool("unlimited", "최대 FPS 제한 없애기", true))
                 .add(Setting.bool("fast", "빠른 그래픽 (나뭇잎을 가볍게)", true))
-                .add(Setting.bool("biomeblend", "바이옴 색 섞기 끄기", true).only("!1.8.9"))
-                .add(Setting.bool("vbo", "VBO 켜기 (그래픽 카드로 빠르게)", true).only("1.8.9"))
-                .add(Setting.bool("smooth", "부드러운 조명 끄기", false).only("1.8.9"));
+                .add(Setting.bool("biomeblend", "바이옴 색 섞기 끄기", true).only("!1.8.9~1.12.2"))
+                .add(Setting.bool("vbo", "VBO 켜기 (그래픽 카드로 빠르게)", true).only("1.8.9~1.12.2"))
+                .add(Setting.bool("smooth", "부드러운 조명 끄기", false).only("1.8.9~1.12.2"));
         mod("fastrender", "빠른 그리기 엔진", "몹·파티클 밝기 계산을 틱마다 한 번으로 줄이고, 쓸데없는 화면 덧그리기를 건너뛰어요", Category.PERF, Icons.CHIP, true)
                 .recommended();
         mod("entitydist", "엔티티 거리 제한", "멀리 있는 몹·아이템은 그리지 않아서 FPS를 올려요", Category.PERF, Icons.MOB, true)
@@ -125,7 +121,7 @@ public final class Modules {
                 .add(Setting.slider("inactive", "다른 창을 볼 때", 5, 60, 5, 15, " FPS"))
                 .add(Setting.slider("menu", "메뉴 화면에서", 30, 240, 10, 60, " FPS"));
         mod("animtex", "움직이는 텍스처 줄이기", "물·용암·불의 움직임 갱신을 줄여요", Category.PERF, Icons.WAVE, true)
-                .only("1.8.9")
+                .only("1.8.9~1.12.2")
                 .add(Setting.slider("every", "갱신 간격", 2, 10, 1, 3, "틱"));
     }
 
@@ -141,7 +137,7 @@ public final class Modules {
         return null;
     }
 
-    /** 버전 제한 문자열 검사 ("1.8.9", "!1.8.9", "1.21.1,1.21.11") */
+    /** 버전 제한 문자열 검사 ("1.8.9", "!1.8.9", "1.21.1,1.21.11", "1.14.*", "1.8.9~1.12.2" = 두 버전 사이) */
     static boolean matches(String only) {
         if (only == null || Damoon.platform == null) return true;
         String v = Damoon.platform.mcVersion();
@@ -151,8 +147,29 @@ public final class Modules {
         for (String s : list.split(",")) {
             s = s.trim();
             // "1.14.*" = 1.14 로 시작하는 모든 버전
-            if (s.endsWith(".*") ? v.equals(s.substring(0, s.length() - 2)) || v.startsWith(s.substring(0, s.length() - 1)) : s.equals(v)) hit = true;
+            int t = s.indexOf('~');
+            if (t >= 0) {
+                if (compare(v, s.substring(0, t)) >= 0 && compare(v, s.substring(t + 1)) <= 0) hit = true;
+            } else if (s.endsWith(".*") ? v.equals(s.substring(0, s.length() - 2)) || v.startsWith(s.substring(0, s.length() - 1)) : s.equals(v)) hit = true;
         }
         return not != hit;
+    }
+
+    /** 마인크래프트 버전 비교 (1.8.9 < 1.12.2 < 26.1) */
+    static int compare(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? num(x[i]) : 0, q = i < y.length ? num(y[i]) : 0;
+            if (p != q) return p < q ? -1 : 1;
+        }
+        return 0;
+    }
+
+    private static int num(String s) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 }

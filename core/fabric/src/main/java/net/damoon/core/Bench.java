@@ -136,18 +136,9 @@ final class Bench {
         mc.player.setXRot(8);
     }
 
-    /** 기능 시연: 칼 막기 + 블록히트, 불 붙기, 맞는 흔들림, 자유 시점 */
+    /** 기능 시연: 불 붙기, 웅크리기, 맞는 흔들림, 자유 시점 */
     private static void demo(Minecraft mc) {
         var p = mc.player;
-        if (DEMO.contains("block")) {
-//#if MC < 1.21.5
-            if (!p.getMainHandItem().is(Items.DIAMOND_SWORD)) p.getInventory().setItem(p.getInventory().selected, new ItemStack(Items.DIAMOND_SWORD));
-//#else
-            if (!p.getMainHandItem().is(Items.DIAMOND_SWORD)) p.getInventory().setItem(p.getInventory().getSelectedSlot(), new ItemStack(Items.DIAMOND_SWORD));
-//#endif
-            mc.options.keyUse.setDown(true);
-            if (stageTicks % 6 == 0) p.swing(InteractionHand.MAIN_HAND);
-        }
         if (DEMO.contains("fire")) p.setRemainingFireTicks(100);
         if (DEMO.contains("glow") && stageTicks == 0) {
             // 앞쪽 4칸에 빛나는 소 (외곽선 확인용)
@@ -169,18 +160,6 @@ final class Bench {
                         stageTicks % 60 == 25 ? "앉음" : "섬", cam.position().y - p.getY(), hit));
 //#endif
             }
-        }
-        if (DEMO.contains("armor")) {
-            if (stageTicks == 0) command(mc, "item replace entity @a armor.head with diamond_helmet",
-                    "item replace entity @a armor.chest with diamond_chestplate",
-                    "item replace entity @a armor.legs with iron_leggings", "item replace entity @a armor.feet with golden_boots");
-            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
-        }
-        if (DEMO.contains("eat")) {
-            // 황금 사과를 먹으면서 왼쪽 클릭 (먹는 중 휘두르기)
-            if (stageTicks == 0) command(mc, "item replace entity @a weapon.mainhand with golden_apple 64");
-            mc.options.keyUse.setDown(true);
-            if (stageTicks % 5 == 0) net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(0));
         }
         // 다문 메뉴의 1.7 애니메이션 설정 화면 열기 (글자 확인용)
         if (DEMO.contains("menu") && stageTicks == 20) Damoon.open(new net.damoon.core.common.ui.MenuUi(net.damoon.core.common.Modules.get("oldanim")), null);

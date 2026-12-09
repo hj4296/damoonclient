@@ -260,6 +260,13 @@ t('최적화 프리셋', () => {
   assert.strictEqual(core.coreFile('fabric', '26.1.1'), 'damoon-core-fabric-26.1.2.jar');
   assert.strictEqual(core.coreFile('fabric', '26.4'), 'damoon-core-fabric-26.4.jar');
   assert.strictEqual(core.coreFile('fabric', '1.13.2'), null, '패브릭은 1.14부터');
+  assert.strictEqual(core.coreFile('forge', '1.9.4'), 'damoon-core-forge-1.9.4.jar');
+  assert.strictEqual(core.coreFile('forge', '1.9'), null, '1.9 는 게임 클래스 이름이 1.9.4 와 달라서 안 넣음');
+  assert.strictEqual(core.coreFile('forge', '1.10'), 'damoon-core-forge-1.10.2.jar');
+  assert.strictEqual(core.coreFile('forge', '1.11.2'), 'damoon-core-forge-1.11.2.jar');
+  assert.strictEqual(core.coreFile('forge', '1.12.1'), 'damoon-core-forge-1.12.2.jar');
+  assert.strictEqual(core.coreFile('forge', '1.13.2'), null, '포지는 1.12.2까지');
+  assert.strictEqual(core.coreFile('forge', '1.7.10'), null);
   assert.strictEqual(core.coreFile('fabric', '25w14a'), null, '스냅샷은 지원 안 함');
   assert.strictEqual(core.coreFile('neoforge', '1.21.1'), null);
   // 모든 묶음이 빈틈 없이 이어지고 파일 이름이 그 묶음의 마지막 버전

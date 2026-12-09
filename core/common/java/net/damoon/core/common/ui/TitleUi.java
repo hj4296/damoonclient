@@ -11,7 +11,7 @@ public class TitleUi extends Ui {
             "왼쪽 Alt 를 누르고 있으면 자유 시점으로 주변을 둘러봐요",
             "다문 최적화를 켜면 멀리 있는 몹·아이템·파티클을 줄여 FPS 가 올라가요",
             "HUD 편집에서 휠을 굴리면 HUD 크기를 바꿀 수 있어요",
-            "1.7 애니메이션으로 옛날 PvP 손 동작을 그대로 즐겨요",
+            "1.7 애니메이션으로 옛날처럼 부드럽게 웅크려요",
     };
 
     private static final int BW = 200, BH = 20, GAP = 4;

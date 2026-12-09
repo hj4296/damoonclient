@@ -155,7 +155,7 @@ async function prepare(id, { onProgress = () => {}, onLog = () => {}, needJava =
   try { core = await damooncore.ensure(inst, gameDir, s => onLog(s + '\n')); }
   catch (e) { onLog(`Damoon Core 설치 실패: ${e.message}\n`); }
 
-  // 1.7 애니메이션: 다문 코어가 있으면 코어 기능, 없으면 이 버전에 맞는 모드
+  // 1.7 애니메이션(웅크리기): 다문 코어 안의 기능을 켜고 끔
   try {
     const patch = await oldanim.ensure(inst, gameDir, { core, onLog: s => onLog(s + '\n') });
     if (Object.keys(patch).length) inst = save({ ...inst, ...patch });

@@ -1,0 +1,135 @@
+// 버전 조건 전처리 (패브릭 코어의 version.gradle 과 같은 규칙)
+//   소스의 //#if MC >= 1.12 ... //#elseif ... //#else ... //#endif 와 remap.txt 이름 바꾸기
+import java.util.regex.Pattern
+
+static List<Integer> ver(String s) { s.trim().split('[.]').collect { Integer.parseInt(it) } }
+static int cmp(List<Integer> a, List<Integer> b) {
+    for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
+        int d = (i < a.size() ? a[i] : 0) - (i < b.size() ? b[i] : 0)
+        if (d != 0) return d
+    }
+    0
+}
+static boolean atom(String s, List<Integer> mc) {
+    s = s.trim()
+    if (s == 'true') return true
+    if (s == 'false') return false
+    def m = (s =~ /^MC\s*(>=|<=|==|!=|>|<)\s*([0-9.]+)$/)
+    if (!m.matches()) throw new GradleException("알 수 없는 조건: ${s}")
+    int c = cmp(mc, ver(m.group(2)))
+    switch (m.group(1)) {
+        case '>=': return c >= 0
+        case '<=': return c <= 0
+        case '>': return c > 0
+        case '<': return c < 0
+        case '==': return c == 0
+        default: return c != 0
+    }
+}
+static boolean cond(String s, List<Integer> mc) {
+    s.split(Pattern.quote('||')).any { part -> part.split('&&').every { atom(it, mc) } }
+}
+static String preprocess(String text, List<Integer> mc, String file) {
+    def out = new StringBuilder()
+    def stack = [] // [부모 활성, 이미 고름, 활성]
+    boolean active = true
+    text.split('\n', -1).eachWithIndex { line, i ->
+        def t = line.trim()
+        if (t.startsWith('//#if ')) {
+            boolean c = cond(t.substring(6), mc)
+            stack.push([active, c, active && c]); active = active && c
+            out.append('\n'); return
+        }
+        if (t.startsWith('//#elseif ')) {
+            if (stack.isEmpty()) throw new GradleException("${file}:${i + 1} //#elseif 짝 없음")
+            def f = stack.pop(); boolean c = cond(t.substring(10), mc)
+            boolean a = f[0] && !f[1] && c
+            stack.push([f[0], f[1] || c, a]); active = a
+            out.append('\n'); return
+        }
+        if (t == '//#else') {
+            if (stack.isEmpty()) throw new GradleException("${file}:${i + 1} //#else 짝 없음")
+            def f = stack.pop(); boolean a = f[0] && !f[1]
+            stack.push([f[0], true, a]); active = a
+            out.append('\n'); return
+        }
+        if (t == '//#endif') {
+            if (stack.isEmpty()) throw new GradleException("${file}:${i + 1} //#endif 짝 없음")
+            active = stack.pop()[0]
+            out.append('\n'); return
+        }
+        out.append(active ? line : '').append('\n')
+    }
+    if (!stack.isEmpty()) throw new GradleException("${file}: //#endif 가 모자람")
+    out.setLength(out.length() - 1)
+    out.toString()
+}
+static List<List> remaps(File f, List<Integer> mc) {
+    def out = []
+    if (!f.exists()) return out
+    f.getText('UTF-8').split('\n').each { raw ->
+        def line = raw.trim()
+        if (line.isEmpty() || line.startsWith('#')) return
+        int colon = line.indexOf(':')
+        def c = line.substring(0, colon)
+        def parts = line.substring(colon + 1).split('->')
+        if (parts.length != 2) throw new GradleException("remap.txt 형식 오류: ${line}")
+        if (!cond(c, mc)) return
+        def from = parts[0].trim(), to = parts[1].trim()
+        if (from ==~ /[A-Za-z0-9_.$]+/) {
+            def pre = (from ==~ /^[A-Za-z0-9_$].*/) ? '(?<![A-Za-z0-9_$])' : ''
+            def post = (from ==~ /.*[A-Za-z0-9_$]$/) ? '(?![A-Za-z0-9_$])' : ''
+            out << [Pattern.compile(pre + Pattern.quote(from) + post), to]
+        }
+        else out << [Pattern.compile(Pattern.quote(from)), to]
+    }
+    out
+}
+static String applyRemaps(String text, List<List> rules) {
+    rules.each { r -> text = ((Pattern) r[0]).matcher(text).replaceAll(java.util.regex.Matcher.quoteReplacement((String) r[1])) }
+    text
+}
+
+def mc = project.ext.mcVersion as String
+def mcVer = ver(mc)
+def root = project.projectDir
+def preDir = layout.buildDirectory.dir('pre/java').get().asFile
+def preRes = layout.buildDirectory.dir('pre/resources').get().asFile
+
+tasks.register('preprocess') {
+    def srcs = [new File(root, 'src/main/java'), new File(root, '../common/java')]
+    inputs.dir(srcs[0]); inputs.dir(srcs[1]); inputs.dir(new File(root, 'src/main/resources'))
+    inputs.property('mc', mc)
+    inputs.property('version', project.version.toString())
+    inputs.file(new File(root, 'remap.txt'))
+    outputs.dir(preDir); outputs.dir(preRes)
+    doLast {
+        project.delete(preDir, preRes)
+        def mixins = []
+        def rules = remaps(new File(root, 'remap.txt'), mcVer)
+        srcs.each { base ->
+            base.eachFileRecurse { f ->
+                if (!f.isFile() || !f.name.endsWith('.java')) return
+                def rel = base.toPath().relativize(f.toPath()).toString()
+                def text = preprocess(f.getText('UTF-8'), mcVer, rel)
+                if (base == srcs[0]) text = applyRemaps(text, rules)
+                if (text.trim().isEmpty()) return // 이 버전에는 없는 파일
+                def o = new File(preDir, rel); o.parentFile.mkdirs(); o.setText(text, 'UTF-8')
+                if (rel.replace('\\', '/').startsWith('net/damoon/core/mixin/') && text.contains('@Mixin(')) mixins << f.name - '.java'
+            }
+        }
+        project.copy {
+            from(new File(root, 'src/main/resources')) { exclude 'mcmod.info' }
+            into preRes
+        }
+        def info = new File(root, 'src/main/resources/mcmod.info').getText('UTF-8')
+            .replace('${version}', project.version.toString())
+            .replace('${mcversion}', mc)
+        new File(preRes, 'mcmod.info').setText(info, 'UTF-8')
+        mixins.sort()
+        new File(preRes, 'damoon.mixins.json').setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+            required: true, minVersion: '0.7', package: 'net.damoon.core.mixin', refmap: 'damoon.refmap.json',
+            compatibilityLevel: 'JAVA_8', client: mixins,
+        ])), 'UTF-8')
+    }
+}

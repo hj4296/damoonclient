@@ -14,6 +14,10 @@ const releaseBase = () => process.env.DAMOON_CORE_URL || 'https://github.com/hj4
 // 한 파일이 버전 묶음 하나를 맡음 (예: 1.20.3~1.20.4 → damoon-core-fabric-1.20.4.jar)
 const RANGES = [
   ['forge', '1.8.9', '1.8.9', 'damoon-core-forge-1.8.9.jar'],
+  ['forge', '1.9.4', '1.9.4', 'damoon-core-forge-1.9.4.jar'], // 1.9 는 파티클 클래스 이름이 달라서 빼 둠
+  ['forge', '1.10', '1.10.2', 'damoon-core-forge-1.10.2.jar'],
+  ['forge', '1.11', '1.11.2', 'damoon-core-forge-1.11.2.jar'],
+  ['forge', '1.12', '1.12.2', 'damoon-core-forge-1.12.2.jar'],
   ['fabric', '1.14', '1.14.4', 'damoon-core-fabric-1.14.4.jar'],
   ['fabric', '1.15', '1.15.2', 'damoon-core-fabric-1.15.2.jar'],
   ['fabric', '1.16', '1.16.5', 'damoon-core-fabric-1.16.5.jar'],

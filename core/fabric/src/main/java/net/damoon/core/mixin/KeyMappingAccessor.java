@@ -9,10 +9,6 @@ import java.util.Map;
 
 @Mixin(KeyMapping.class)
 public interface KeyMappingAccessor {
-    /** 아직 처리하지 않은 클릭 수 (먹는 중 휘두르기에서 클릭을 빼앗지 않고 보기만 함) */
-    @Accessor("clickCount")
-    int damoon$clickCount();
-
 //#if MC < 1.15
     @Accessor("isDown")
     void damoon$setDown(boolean down);
