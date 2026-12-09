@@ -1,0 +1,152 @@
+== Damoon Client: e2e forge 1.12.2 (1.12.2, Forge) ==
+[진행] Java (jre-legacy) 1/300
+[진행] Java (jre-legacy) 30/300
+[진행] Java (jre-legacy) 60/300
+[진행] Java (jre-legacy) 90/300
+[진행] Java (jre-legacy) 120/300
+[진행] Java (jre-legacy) 150/300
+[진행] Java (jre-legacy) 180/300
+[진행] Java (jre-legacy) 210/300
+[진행] Java (jre-legacy) 240/300
+[진행] Java (jre-legacy) 270/300
+[진행] Java (jre-legacy) 300/300
+Java: /home/runner/work/damoonclient/damoonclient/e2e-home/runtime/jre-legacy/linux/bin/java
+[진행] 로더 라이브러리 1/23
+[진행] 로더 라이브러리 3/23
+[진행] 로더 라이브러리 5/23
+[진행] 로더 라이브러리 7/23
+[진행] 로더 라이브러리 10/23
+[진행] 로더 라이브러리 12/23
+[진행] 로더 라이브러리 14/23
+[진행] 로더 라이브러리 17/23
+[진행] 로더 라이브러리 19/23
+[진행] 로더 라이브러리 21/23
+[진행] 로더 라이브러리 23/23
+[진행] 로더 패치 0/0
+Forge 1.12.2-14.23.5.2859 설치 완료
+Damoon Core 넣음: damoon-core-forge-1.12.2.jar
+[진행] 라이브러리 6/55
+[진행] 라이브러리 11/55
+[진행] 라이브러리 17/55
+[진행] 라이브러리 22/55
+[진행] 라이브러리 28/55
+[진행] 라이브러리 33/55
+[진행] 라이브러리 39/55
+[진행] 라이브러리 44/55
+[진행] 라이브러리 50/55
+[진행] 라이브러리 55/55
+[진행] 에셋 1/1305
+[진행] 에셋 131/1305
+[진행] 에셋 261/1305
+[진행] 에셋 392/1305
+[진행] 에셋 522/1305
+[진행] 에셋 653/1305
+[진행] 에셋 783/1305
+[진행] 에셋 914/1305
+[진행] 에셋 1044/1305
+[진행] 에셋 1175/1305
+[진행] 에셋 1305/1305
+LOGFILE=/home/runner/work/damoonclient/damoonclient/e2e-home/instances/e2e-forge-1.12.2/logs/latest.log
+실행: /home/runner/work/damoonclient/damoonclient/e2e-home/runtime/jre-legacy/linux/bin/java -Xms1024M -Xmx3072M -Dlog4j2.formatMsgNoLookups=true -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M -XX:+DisableExplicitGC -XX:+ParallelRefProcEnabled -Dfml.ignoreInvalidMinecraftCertificates=true -Dfml.ignorePatchDiscrepancies=true -Djava.library.path=/home/runner/work/damoonclient/damoonclient/e2e-home/versions/1.12.2-forge-14.23.5.2859/natives -cp /home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/minecraftforge/forge/1.12.2-14.23.5.2859/forge-1.12.2-14.23.5.2859.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/ow2/asm/asm-debug-all/5.2/asm-debug-all-5.2.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/jline/jline/3.5.1/jline-3.5.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/typesafe/akka/akka-actor_2.11/2.3.3/akka-actor_2.11-2.3.3.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/typesafe/config/1.2.1/config-1.2.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/scala-actors-migration_2.11/1.1.0/scala-actors-migration_2.11-1.1.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/scala-compiler/2.11.1/scala-compiler-2.11.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/plugins/scala-continuations-library_2.11/1.0.2_mc/scala-continuations-library_2.11-1.0.2_mc.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/plugins/scala-continuations-plugin_2.11.1/1.0.2_mc/scala-continuations-plugin_2.11.1-1.0.2_mc.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/scala-library/2.11.1/scala-library-2.11.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/scala-parser-combinators_2.11/1.0.1/scala-parser-combinators_2.11-1.0.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/scala-reflect/2.11.1/scala-reflect-2.11.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/scala-swing_2.11/1.0.1/scala-swing_2.11-1.0.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/scala-lang/scala-xml_2.11/1.0.2/scala-xml_2.11-1.0.2.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/lzma/lzma/0.0.1/lzma-0.0.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/java3d/vecmath/1.5.2/vecmath-1.5.2.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/sf/trove4j/trove4j/3.0.3/trove4j-3.0.3.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/apache/maven/maven-artifact/3.5.3/maven-artifact-3.5.3.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/sf/jopt-simple/jopt-simple/5.0.3/jopt-simple-5.0.3.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/apache/logging/log4j/log4j-api/2.15.0/log4j-api-2.15.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/apache/logging/log4j/log4j-core/2.15.0/log4j-core-2.15.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/apache/logging/log4j/log4j-slf4j18-impl/2.15.0/log4j-slf4j18-impl-2.15.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/mojang/patchy/1.3.9/patchy-1.3.9.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/oshi-project/oshi-core/1.1/oshi-core-1.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/java/dev/jna/jna/4.4.0/jna-4.4.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/java/dev/jna/platform/3.4.0/platform-3.4.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/ibm/icu/icu4j-core-mojang/51.2/icu4j-core-mojang-51.2.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/paulscode/codecjorbis/20101023/codecjorbis-20101023.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/paulscode/codecwav/20101023/codecwav-20101023.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/paulscode/libraryjavasound/20101123/libraryjavasound-20101123.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/paulscode/soundsystem/20120107/soundsystem-20120107.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/io/netty/netty-all/4.1.9.Final/netty-all-4.1.9.Final.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/google/guava/guava/21.0/guava-21.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/apache/commons/commons-lang3/3.5/commons-lang3-3.5.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/commons-io/commons-io/2.5/commons-io-2.5.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/commons-codec/commons-codec/1.10/commons-codec-1.10.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/java/jinput/jinput/2.0.5/jinput-2.0.5.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/java/jutils/jutils/1.0.0/jutils-1.0.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/google/code/gson/gson/2.8.0/gson-2.8.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/mojang/authlib/1.5.25/authlib-1.5.25.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/mojang/realms/1.10.22/realms-1.10.22.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/apache/commons/commons-compress/1.8.1/commons-compress-1.8.1.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/apache/httpcomponents/httpclient/4.3.3/httpclient-4.3.3.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/commons-logging/commons-logging/1.1.3/commons-logging-1.1.3.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/apache/httpcomponents/httpcore/4.3.2/httpcore-4.3.2.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/it/unimi/dsi/fastutil/7.1.0/fastutil-7.1.0.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/com/mojang/text2speech/1.10.3/text2speech-1.10.3.jar:/home/runner/work/damoonclient/damoonclient/e2e-home/versions/1.12.2-forge-14.23.5.2859/1.12.2-forge-14.23.5.2859.jar net.minecraft.launchwrapper.Launch --username DamoonCI --version 1.12.2-forge-14.23.5.2859 --gameDir /home/runner/work/damoonclient/damoonclient/e2e-home/instances/e2e-forge-1.12.2 --assetsDir /home/runner/work/damoonclient/damoonclient/e2e-home/assets --assetIndex 1.12 --uuid 00000000000000000000000000000000 --accessToken ******** --userType msa --tweakClass net.minecraftforge.fml.common.launcher.FMLTweaker --versionType Forge
+Picked up JAVA_TOOL_OPTIONS:  -Ddamoon.smoke=true
+[08:30:45] [main/INFO] [LaunchWrapper]: Loading tweak class name net.minecraftforge.fml.common.launcher.FMLTweaker
+[08:30:45] [main/INFO] [LaunchWrapper]: Using primary tweak class name net.minecraftforge.fml.common.launcher.FMLTweaker
+[08:30:45] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLTweaker
+[08:30:45] [main/INFO] [FML]: Forge Mod Loader version 14.23.5.2859 for Minecraft 1.12.2 loading
+[08:30:45] [main/INFO] [FML]: Java is Java HotSpot(TM) 64-Bit Server VM, version 1.8.0_202, running on Linux:amd64:7.0.0-1020-azure, installed at /home/runner/work/damoonclient/damoonclient/e2e-home/runtime/jre-legacy/linux
+[08:30:45] [main/INFO] [FML]: Searching /home/runner/work/damoonclient/damoonclient/e2e-home/instances/e2e-forge-1.12.2/mods for mods
+[08:30:45] [main/INFO] [FML]: Loading tweaker org.spongepowered.asm.launch.MixinTweaker from damoon-core-forge-1.12.2.jar
+[08:30:45] [main/INFO] [LaunchWrapper]: Loading tweak class name net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[08:30:45] [main/INFO] [LaunchWrapper]: Loading tweak class name org.spongepowered.asm.launch.MixinTweaker
+[08:30:45] [main/INFO] [mixin]: SpongePowered MIXIN Subsystem Version=0.7.11 Source=file:/home/runner/work/damoonclient/damoonclient/e2e-home/instances/e2e-forge-1.12.2/mods/damoon-core-forge-1.12.2.jar Service=LaunchWrapper Env=CLIENT
+[08:30:45] [main/INFO] [LaunchWrapper]: Loading tweak class name net.minecraftforge.fml.common.launcher.FMLDeobfTweaker
+[08:30:45] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[08:30:45] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[08:30:45] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.relauncher.CoreModManager$FMLPluginWrapper
+[08:30:47] [main/INFO] [FML]: Found valid fingerprint for Minecraft Forge. Certificate fingerprint e3c3d50c7c986df74c645c0ac54639741c90a557
+[08:30:47] [main/INFO] [FML]: Found valid fingerprint for Minecraft. Certificate fingerprint cd99959656f753dc28d863b46769f7f8fbaefcfc
+[08:30:47] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.relauncher.CoreModManager$FMLPluginWrapper
+[08:30:47] [main/INFO] [LaunchWrapper]: Calling tweak class org.spongepowered.asm.launch.MixinTweaker
+[08:30:47] [main/INFO] [mixin]: Compatibility level set to JAVA_8
+[08:30:47] [main/INFO] [mixin]: Initialised Mixin FML Remapper Adapter with net.minecraftforge.fml.common.asm.transformers.deobf.FMLDeobfuscatingRemapper@2ff95fc6
+[08:30:47] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLDeobfTweaker
+[08:30:47] [main/INFO] [LaunchWrapper]: Loading tweak class name net.minecraftforge.fml.common.launcher.TerminalTweaker
+[08:30:47] [main/INFO] [LaunchWrapper]: Loading tweak class name org.spongepowered.asm.mixin.EnvironmentStateTweaker
+[08:30:47] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.TerminalTweaker
+[08:30:47] [main/INFO] [LaunchWrapper]: Calling tweak class org.spongepowered.asm.mixin.EnvironmentStateTweaker
+[08:30:47] [main/INFO] [LaunchWrapper]: Launching wrapped minecraft {net.minecraft.client.main.Main}
+[08:30:48] [Client thread/INFO] [minecraft/Minecraft]: Setting user: DamoonCI
+[08:30:50] [Client thread/INFO] [minecraft/Minecraft]: LWJGL Version: 2.9.4
+[08:30:50] [Client thread/INFO] [STDOUT]: [net.minecraft.init.Bootstrap:func_179870_a:553]: ---- Minecraft Crash Report ----
+
+WARNING: coremods are present:
+Contact their authors BEFORE contacting forge
+
+// Ouch. That hurt :(
+
+Time: 12/9/26 8:30 AM
+Description: Initializing game
+
+java.lang.ExceptionInInitializerError
+	at net.minecraft.client.Minecraft.func_175594_ao(Minecraft.java:680)
+	at net.minecraft.client.Minecraft.func_71384_a(Minecraft.java:456)
+	at net.minecraft.client.Minecraft.func_99999_d(Minecraft.java:378)
+	at net.minecraft.client.main.Main.main(SourceFile:123)
+	at sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at sun.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:62)
+	at sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.lang.reflect.Method.invoke(Method.java:498)
+	at net.minecraft.launchwrapper.Launch.launch(Launch.java:135)
+	at net.minecraft.launchwrapper.Launch.main(Launch.java:28)
+Caused by: java.lang.ArrayIndexOutOfBoundsException: 0
+	at org.lwjgl.opengl.LinuxDisplay.getAvailableDisplayModes(LinuxDisplay.java:951)
+	at org.lwjgl.opengl.LinuxDisplay.init(LinuxDisplay.java:738)
+	at org.lwjgl.opengl.Display.<clinit>(Display.java:138)
+	... 10 more
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Client thread
+Stacktrace:
+	at net.minecraft.client.Minecraft.func_175594_ao(Minecraft.java:680)
+	at net.minecraft.client.Minecraft.func_71384_a(Minecraft.java:456)
+
+-- Initialization --
+Details:
+Stacktrace:
+	at net.minecraft.client.Minecraft.func_99999_d(Minecraft.java:378)
+	at net.minecraft.client.main.Main.main(SourceFile:123)
+	at sun.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at sun.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:62)
+	at sun.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.lang.reflect.Method.invoke(Method.java:498)
+	at net.minecraft.launchwrapper.Launch.launch(Launch.java:135)
+	at net.minecraft.launchwrapper.Launch.main(Launch.java:28)
+
+-- System Details --
+Details:
+	Minecraft Version: 1.12.2
+	Operating System: Linux (amd64) version 7.0.0-1020-azure
+	Java Version: 1.8.0_202, Oracle Corporation
+	Java VM Version: Java HotSpot(TM) 64-Bit Server VM (mixed mode), Oracle Corporation
+	Memory: 804954528 bytes (767 MB) / 1073741824 bytes (1024 MB) up to 3221225472 bytes (3072 MB)
+	JVM Flags: 10 total; -Xms1024M -Xmx3072M -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M -XX:+DisableExplicitGC -XX:+ParallelRefProcEnabled
+	IntCache: cache: 0, tcache: 0, allocated: 0, tallocated: 0
+	FML: 
+	Loaded coremods (and transformers): 
+	Launched Version: 1.12.2-forge-14.23.5.2859
+	LWJGL: 2.9.4
+	OpenGL: ~~ERROR~~ RuntimeException: No OpenGL context found in the current thread.
+	GL Caps: 
+	Using VBOs: Yes
+	Is Modded: Definitely; Client brand changed to 'fml,forge'
+	Type: Client (map_client.txt)
+	Resource Packs: 
+	Current Language: ~~ERROR~~ NullPointerException: null
+	Profiler Position: N/A (disabled)
+	CPU: <unknown>
+[08:30:50] [Client thread/INFO] [STDOUT]: [net.minecraft.init.Bootstrap:func_179870_a:553]: #@!@# Game crashed! Crash report saved to: #@!@# /home/runner/work/damoonclient/damoonclient/e2e-home/instances/e2e-forge-1.12.2/crash-reports/crash-2026-12-09_08.30.50-client.txt
+게임 종료 코드: 255
