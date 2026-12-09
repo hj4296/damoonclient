@@ -127,7 +127,8 @@ final class Bench {
     private static void set(boolean on) {
         Perf.benchOff = !on;
         Damoon.tick();
-        Damoon.platform.applyFpsBoost(on && Cfg.on("fpsboost"));
+        // 화면 비교용으로 FPS 부스트(그래픽 설정 바꾸기)를 빼고 잴 수 있음
+        Damoon.platform.applyFpsBoost(on && Cfg.on("fpsboost") && !Boolean.getBoolean("damoon.bench.noboost"));
     }
 
     /** 매번 같은 조건: 낮 12시로 고정, 맑은 날씨, 몹 생성 끄기, 서버가 만든 몹 치우기 (서버 스레드에서) */
@@ -172,6 +173,19 @@ final class Bench {
         }
         // 다문 메뉴의 1.7 애니메이션 설정 화면 열기 (글자 확인용)
         if (DEMO.contains("menu") && stageTicks == 20) Damoon.open(new net.damoon.core.common.ui.MenuUi(net.damoon.core.common.Modules.get("oldanim")), null);
+        // 글자 확인: 색·굵게·기울임·밑줄·취소선·한글·흔들리는 글자가 섞인 채팅과 F3 화면 (빠른 그리기 엔진 켬/끔 비교용)
+        if (DEMO.contains("text")) {
+            mc.gameSettings.showDebugInfo = true;
+            if (stageTicks == 20) {
+                String[] lines = {
+                    "\u00a7a초록 \u00a7c빨강 \u00a79파랑 \u00a7e노랑 \u00a7fwhite \u00a77gray 0123456789",
+                    "\u00a7l굵게 bold \u00a7r\u00a7o기울임 italic \u00a7r\u00a7n밑줄 underline \u00a7r\u00a7m취소선 strike",
+                    "\u00a76\u00a7l\u00a7n굵은 밑줄 \u00a7b\u00a7o\u00a7m기울인 취소선\u00a7r 섞임 Mixed [다문]",
+                    "\u00a7d<Damoon> \u00a7f안녕하세요! 다문 클라이언트 글자 시험 \u00a7k흔들\u00a7r 끝",
+                };
+                for (String l : lines) mc.ingameGUI.getChatGUI().printChatMessage(new net.minecraft.util.ChatComponentText(l));
+            }
+        }
         if (DEMO.contains("hurt") && stageTicks % 12 == 0) p.performHurtAnimation();
         if (DEMO.contains("freelook")) {
             KeyBinding.setKeyBindState(DamoonCore.freelookKey.getKeyCode(), true);

@@ -35,6 +35,18 @@ public final class Culling {
 
     /** 엔티티 종류: 0 = 몹, 1 = 아이템·경험치·그림 등, 2 = 다른 플레이어, -1 = 건드리지 않음 */
     public static int kind(Entity e) {
+        // 빛나는지 확인(isCurrentlyGlowing)이 생각보다 무거워서, 엔티티마다 틱에 한 번만 계산함
+        EntityKind cache = (EntityKind) e;
+        int tick = Perf.tick;
+        int k = cache.damoon$cachedKind(tick);
+        if (k == Integer.MIN_VALUE) {
+            k = computeKind(e);
+            cache.damoon$storeKind(tick, k);
+        }
+        return k;
+    }
+
+    private static int computeKind(Entity e) {
         Minecraft mc = Minecraft.getInstance();
         if (e == mc.getCameraEntity() || e == mc.player || e.isCurrentlyGlowing()) return -1;
         if (mc.player != null && (e.hasPassenger(mc.player) || mc.player.getVehicle() == e)) return -1;
