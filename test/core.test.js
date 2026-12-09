@@ -428,6 +428,26 @@ t('인스턴스 생성/수정 + 모드 켜기/끄기', () => {
     n++; console.log('✓ 1.7 애니메이션: 다문 코어 설정만, 예전에 넣은 모드는 치움');
   }
 
+  {
+    // 모드 jar 정보 읽기: 가진 모드 / 꼭 필요한 모드 (안에 든 jar 포함)
+    const AdmZip = require('adm-zip');
+    const inner = new AdmZip();
+    inner.addFile('fabric.mod.json', Buffer.from(JSON.stringify({ id: 'cloth-config', provides: ['cloth-basic-math'] })));
+    const fab = new AdmZip();
+    fab.addFile('fabric.mod.json', Buffer.from(JSON.stringify({ id: 'moreculling', depends: { minecraft: '>=1.20', 'cloth-config': '*' } })));
+    fab.addFile('META-INF/jars/cloth.jar', inner.toBuffer());
+    let info = mods.readModInfo(fab.toBuffer());
+    assert.deepStrictEqual(info.ids.sort(), ['cloth-basic-math', 'cloth-config', 'moreculling']);
+    assert.deepStrictEqual(info.deps.sort(), ['cloth-config', 'minecraft']);
+    const forge = new AdmZip();
+    forge.addFile('META-INF/mods.toml', Buffer.from('modLoader="javafml"\n[[mods]]\nmodId="embeddium"\n[[dependencies.embeddium]]\n    modId="forge"\n    mandatory=true\n[[dependencies.embeddium]]\n    modId="oculus"\n    mandatory=false\n[[dependencies.embeddium]]\n    modId="somelib"\n    type="required"\n'));
+    info = mods.readModInfo(forge.toBuffer());
+    assert.deepStrictEqual(info.ids, ['embeddium']);
+    assert.deepStrictEqual(info.deps, ['forge', 'somelib']);
+    assert.deepStrictEqual(mods.readModInfo(Buffer.from('jar 아님')), { ids: [], deps: [] });
+    n++; console.log('✓ 모드 jar 에서 가진 모드·필요한 모드 읽기');
+  }
+
   fs.rmSync(process.env.DAMOON_HOME, { recursive: true, force: true });
   console.log(`\n${n}개 테스트 통과`);
 })().catch(e => { console.error(e); process.exit(1); });

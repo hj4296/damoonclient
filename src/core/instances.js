@@ -150,6 +150,12 @@ async function prepare(id, { onProgress = () => {}, onLog = () => {}, needJava =
     inst = save({ ...inst, optimizedOnce: true });
   }
 
+  // 빠진 필수 모드가 있으면 깔고, 구할 수 없으면 런처가 넣은 최적화 모드만 뺌 (게임이 안 켜지는 것 막기)
+  if (inst.loader !== 'vanilla') {
+    try { await mods.ensureDeps({ gameDir, mc: inst.mc, loader: inst.loader, onLog: s => onLog(s + '\n') }); }
+    catch (e) { onLog(`필수 모드 확인 실패: ${e.message}\n`); }
+  }
+
   // Damoon Core (게임 안 기능) + 모든 망토 — 지원 버전이면 자동 설치
   let core = false;
   try { core = await damooncore.ensure(inst, gameDir, s => onLog(s + '\n')); }

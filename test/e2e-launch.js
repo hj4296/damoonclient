@@ -47,6 +47,8 @@ const progress = p => {
   const installed = await installVersion(version, gameDir, progress);
   const args = buildArgs({
     version, install: installed, gameDir, memoryMb: 3072,
+    // E2E_SIZE=가로x세로 이면 창 크기를 정함 (성능 측정용)
+    ...(process.env.E2E_SIZE ? { width: +process.env.E2E_SIZE.split('x')[0], height: +process.env.E2E_SIZE.split('x')[1] } : {}),
     account: process.env.E2E_OFFLINE
       ? { ...auth.offlineAccount(process.env.E2E_OFFLINE), skinFile: process.env.E2E_SKIN || null, skinModel: process.env.E2E_SKIN_MODEL || 'classic' }
       : { name: 'DamoonCI', uuid: '00000000000000000000000000000000', accessToken: '0', xuid: '0' },

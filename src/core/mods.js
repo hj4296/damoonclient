@@ -2,6 +2,7 @@
 // 모드 관리: Modrinth 검색/설치(필수 의존성 자동 설치), 로컬 jar 추가, 켜기/끄기, 삭제, 업데이트
 const fs = require('fs');
 const path = require('path');
+const AdmZip = require('adm-zip');
 const { getJson, download } = require('./http');
 const { presetFor } = require('./optimize');
 
@@ -88,11 +89,117 @@ async function installOptimizationPack({ gameDir, mc, loader, onLog = () => {} }
       const ver = await compatibleVersion(slug, mc, loader);
       if (!ver) continue;
       const r = await install(slug, { gameDir, mc, loader, onLog });
-      if (r) installed.push(r.title);
+      if (r) {
+        installed.push(r.title);
+        const m = readManifest(gameDir);
+        if (m[ver.project_id]) { m[ver.project_id].pack = true; writeManifest(gameDir, m); }
+      }
       break; // 대체 후보 중 하나만
     }
   }
+  await ensureDeps({ gameDir, mc, loader, onLog });
   return installed;
+}
+
+/* ---------- 필수 모드 확인 ----------
+ * 모드린스 정보에 빠진 필수 모드가 있어도(예: 1.20.1 모어컬링 → 클로스 컨피그) 게임이 꺼지지 않게,
+ * jar 안의 모드 정보를 직접 읽어서 빠진 필수 모드를 깔고, 구할 수 없으면 런처가 넣은 최적화 모드만 뺌. */
+
+// 로더·게임 자체, 자바 등 모드 파일이 아닌 것
+const BUILTIN = new Set(['minecraft', 'java', 'fabricloader', 'fabric-loader', 'quilt_loader', 'quilt_base', 'forge', 'neoforge', 'javafml', 'lowcodefml', 'mixinextras']);
+// 모드 이름(id)이 모드린스 주소와 다른 것
+const SLUG_OF = {
+  'cloth-config2': 'cloth-config', 'cloth_config': 'cloth-config', 'fabric': 'fabric-api', 'fabric-api-base': 'fabric-api',
+  'architectury': 'architectury-api', 'yet_another_config_lib_v3': 'yacl', 'yet-another-config-lib': 'yacl',
+  'sodium-extra': 'sodium-extra', 'fabric-language-kotlin': 'fabric-language-kotlin', 'kotlinforforge': 'kotlin-for-forge',
+};
+
+// jar 하나(와 그 안에 든 jar)의 모드 이름들과 필수 모드 이름들
+function readModInfo(buf) {
+  const out = { ids: [], deps: [] };
+  let zip;
+  try { zip = new AdmZip(buf); } catch { return out; }
+  const text = (name) => { const e = zip.getEntry(name); return e ? e.getData().toString('utf8') : null; };
+  const fmj = text('fabric.mod.json');
+  if (fmj) {
+    try {
+      const j = JSON.parse(fmj.replace(/^\uFEFF/, ''));
+      if (j.id) out.ids.push(j.id);
+      for (const p of j.provides || []) out.ids.push(p);
+      for (const id of Object.keys(j.depends || {})) out.deps.push(id);
+    } catch { /* 깨진 정보는 무시 */ }
+  }
+  const qmj = text('quilt.mod.json');
+  if (qmj) {
+    try {
+      const q = JSON.parse(qmj).quilt_loader || {};
+      if (q.id) out.ids.push(q.id);
+      for (const p of q.provides || []) out.ids.push(typeof p === 'string' ? p : p.id);
+      for (const d of q.depends || []) { const id = typeof d === 'string' ? d : d.id; if (id && !(d.optional)) out.deps.push(id); }
+    } catch { /* 무시 */ }
+  }
+  for (const toml of ['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
+    const t = text(toml);
+    if (!t) continue;
+    // [[mods]] 칸의 modId 는 이 jar 가 가진 모드, [[dependencies.<모드>]] 칸은 필요한 모드
+    const parts = t.split(/^\s*\[\[([^\]]+)\]\]\s*$/m);
+    for (let i = 1; i + 1 < parts.length; i += 2) {
+      const head = parts[i].trim(), block = parts[i + 1];
+      const id = (block.match(/^\s*modId\s*=\s*"([^"]+)"/m) || [])[1];
+      if (!id) continue;
+      if (head === 'mods') out.ids.push(id);
+      else if (/^dependencies\./.test(head) &&
+        (/^\s*mandatory\s*=\s*true/m.test(block) || /^\s*type\s*=\s*"required"/mi.test(block))) out.deps.push(id);
+    }
+  }
+  for (const e of zip.getEntries()) {
+    if (!/^META-INF\/jars(injar)?\/.+\.jar$/i.test(e.entryName)) continue;
+    const inner = readModInfo(e.getData());
+    out.ids.push(...inner.ids);
+  }
+  return out;
+}
+
+async function ensureDeps({ gameDir, mc, loader, onLog = () => {} }, round = 0) {
+  const dir = modsDir(gameDir);
+  const jars = fs.readdirSync(dir).filter(f => /\.jar$/i.test(f));
+  const have = new Set(BUILTIN);
+  const needs = [];
+  for (const f of jars) {
+    const info = readModInfo(fs.readFileSync(path.join(dir, f)));
+    info.ids.forEach(id => have.add(id));
+    needs.push({ file: f, deps: info.deps });
+  }
+  const missingAll = new Set();
+  for (const n of needs) for (const d of n.deps) if (!have.has(d)) missingAll.add(d);
+  if (!missingAll.size || round > 2) return;
+  let changed = false;
+  for (const id of missingAll) {
+    const slugs = [...new Set([SLUG_OF[id], id, id.replace(/_/g, '-')].filter(Boolean))];
+    let ok = false;
+    for (const slug of slugs) {
+      if (!(await compatibleVersion(slug, mc, loader))) continue;
+      onLog(`· 필요한 모드 ${id} 설치`);
+      ok = !!(await install(slug, { gameDir, mc, loader, onLog }));
+      if (ok) break;
+    }
+    if (ok) { changed = true; continue; }
+    // 구할 수 없음: 그것을 필요로 하는 모드 중 런처가 넣은 최적화 모드만 뺌 (사용자가 넣은 모드는 그대로 두고 알려 줌)
+    const manifest = readManifest(gameDir);
+    const packSlugs = new Set(presetFor(loader).flat());
+    for (const n of needs) {
+      if (!n.deps.includes(id)) continue;
+      const entry = Object.entries(manifest).find(([, m]) => m.filename === n.file);
+      if (entry && (entry[1].pack || packSlugs.has(entry[1].slug))) {
+        remove(gameDir, n.file);
+        onLog(`· ${entry[1].title}: 필요한 모드(${id})를 구할 수 없어 뺐어요`);
+        changed = true;
+      } else {
+        onLog(`· ${n.file}: 필요한 모드(${id})가 없어요. 직접 넣어 주세요`);
+      }
+    }
+  }
+  if (changed) await ensureDeps({ gameDir, mc, loader, onLog }, round + 1);
 }
 
 function list(gameDir) {
@@ -145,4 +252,4 @@ async function updateAll({ gameDir, mc, loader, onLog = () => {} }) {
   return updated;
 }
 
-module.exports = { search, compatibleVersion, install, installOptimizationPack, list, toggle, remove, addLocal, updateAll };
+module.exports = { search, compatibleVersion, install, installOptimizationPack, ensureDeps, readModInfo, list, toggle, remove, addLocal, updateAll };
