@@ -64,6 +64,7 @@ public class Events {
             Offline.detect(id);
         }
         Damoon.tick();
+        OldSneak.tick(mc);
         if (!boostApplied) {
             boostApplied = true;
             Damoon.platform.applyFpsBoost(Cfg.on("fpsboost"));

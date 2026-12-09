@@ -53,7 +53,7 @@ final class Bench {
         if (!ENABLED || mc.level == null || mc.player == null) return;
         // 가상 화면에서는 창이 늘 초점을 잃은 상태라, 일시정지 메뉴가 뜨지 않게 함
         mc.options.pauseOnLostFocus = false;
-        if (mc.screen != null) mc.setScreen(null);
+        if (mc.screen != null && !DEMO.contains("menu")) mc.setScreen(null);
         ticks++;
         if (stage >= 0 && stage < ROUNDS * 2 && DEMO.isEmpty()) particles(mc);
         if (stage == -1) {
@@ -98,7 +98,7 @@ final class Bench {
 
     /** 프로파일링용: 한 상태(on/off)로 계속 유지 */
     private static final String HOLD = System.getProperty("damoon.bench.hold");
-    /** 유지 모드에서 기능 시연 (화면 확인용): block, fire, hurt, freelook, glow 를 쉼표로 */
+    /** 유지 모드에서 기능 시연 (화면 확인용): block, fire, hurt, freelook, glow, sneak, armor, eat 를 쉼표로 */
     private static final String DEMO = System.getProperty("damoon.bench.demo", "");
     private static boolean demoTurned;
     /** 유지 모드에서 틱마다 카메라를 돌릴 각도 (모션 블러 확인용) */
@@ -142,11 +142,45 @@ final class Bench {
             String cmd = String.format(java.util.Locale.ROOT, "summon minecraft:cow %.1f %.1f %.1f {Glowing:1b,NoAI:1b}", p.getX(), p.getY(), p.getZ() + 4);
             if (server != null) server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), cmd));
         }
+        if (DEMO.contains("sneak")) {
+            // 웅크리기 키를 1.5초 누르고 1.5초 떼기를 반복, 땅을 비스듬히 내려다봄 (화면 높이 변화 측정용)
+            if (stageTicks == 0) { p.setXRot(30); p.setYRot(0); }
+            mc.options.keyShift.setDown(stageTicks % 60 < 30);
+            if (stageTicks % 60 == 25 || stageTicks % 60 == 55) {
+                var cam = mc.gameRenderer.getMainCamera();
+                String hit = mc.hitResult == null ? "-" : String.format(java.util.Locale.ROOT, "%.3f", mc.hitResult.getLocation().y - p.getY());
+                line(String.format(java.util.Locale.ROOT, "웅크리기 %s: 화면 눈높이 %.3f, 조준점 높이 %s",
+                        stageTicks % 60 == 25 ? "앉음" : "섬", cam.position().y - p.getY(), hit));
+            }
+        }
+        if (DEMO.contains("armor")) {
+            if (stageTicks == 0) command(mc, "item replace entity @a armor.head with diamond_helmet",
+                    "item replace entity @a armor.chest with diamond_chestplate",
+                    "item replace entity @a armor.legs with iron_leggings", "item replace entity @a armor.feet with golden_boots");
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        }
+        if (DEMO.contains("eat")) {
+            // 황금 사과를 먹으면서 왼쪽 클릭 (먹는 중 휘두르기)
+            if (stageTicks == 0) command(mc, "item replace entity @a weapon.mainhand with golden_apple 64");
+            mc.options.keyUse.setDown(true);
+            if (stageTicks % 5 == 0) net.minecraft.client.KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(0));
+        }
+        // 다문 메뉴의 1.7 애니메이션 설정 화면 열기 (글자 확인용)
+        if (DEMO.contains("menu") && stageTicks == 20) Damoon.open(new net.damoon.core.common.ui.MenuUi(net.damoon.core.common.Modules.get("oldanim")), null);
         if (DEMO.contains("hurt") && stageTicks % 12 == 0) p.animateHurt(0);
         if (DEMO.contains("freelook")) {
             DamoonCore.freelookKey.setDown(true);
             if (!demoTurned && Freelook.active()) demoTurned = Freelook.turn(400, 0);
         }
+    }
+
+    /** 내 싱글 월드 서버에서 명령 실행 (시연용) */
+    private static void command(Minecraft mc, String... cmds) {
+        var server = mc.getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            for (String c : cmds) server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), c);
+        });
     }
 
     private static void scene(Minecraft mc) {

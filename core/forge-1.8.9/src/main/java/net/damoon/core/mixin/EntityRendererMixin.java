@@ -2,6 +2,7 @@ package net.damoon.core.mixin;
 
 import net.damoon.core.Freelook;
 import net.damoon.core.MotionBlur;
+import net.damoon.core.OldSneak;
 import net.damoon.core.common.Cfg;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
@@ -25,6 +26,18 @@ public abstract class EntityRendererMixin {
             target = "Lnet/minecraft/client/renderer/EntityRenderer;renderWorld(FJ)V", shift = At.Shift.AFTER))
     private void damoon$motionBlur(float partialTicks, long nanoTime, CallbackInfo ci) {
         MotionBlur.afterWorld();
+    }
+
+    /* 1.7 웅크리기: 화면 눈높이만 1.7 처럼 부드럽게 (OldSneak 참고) */
+
+    @Inject(method = "orientCamera", at = @At("HEAD"))
+    private void damoon$cameraTick(float partialTicks, CallbackInfo ci) {
+        OldSneak.partialTicks = partialTicks;
+    }
+
+    @Redirect(method = "orientCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;getEyeHeight()F"))
+    private float damoon$eyeHeight(Entity e) {
+        return OldSneak.eyeHeight(e);
     }
 
     /* 자유 시점: 카메라 각도를 몸 대신 자유 시점 각도로 */

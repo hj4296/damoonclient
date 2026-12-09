@@ -27,7 +27,12 @@
     "ClientLevelMixin",
     "EntityLightMixin",
     "ParticleLightMixin",
-    "LightCacheMixin"
+    "LightCacheMixin",
+    "LocalPlayerMixin",
+    "KeyMappingAccessor",
+    "KeybindsMixin",
+    "HumanoidArmorLayerMixin",
+    "EquipmentLayerRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

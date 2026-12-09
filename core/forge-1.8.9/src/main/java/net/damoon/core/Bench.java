@@ -55,7 +55,7 @@ final class Bench {
 
     /** 프로파일링용: 한 상태(on/off)로 계속 유지 */
     private static final String HOLD = System.getProperty("damoon.bench.hold");
-    /** 유지 모드에서 기능 시연 (화면 확인용): block, fire, hurt, freelook 를 쉼표로 */
+    /** 유지 모드에서 기능 시연 (화면 확인용): block, fire, hurt, freelook, sneak, armor 를 쉼표로 */
     private static final String DEMO = System.getProperty("damoon.bench.demo", "");
     private static boolean demoTurned;
     /** 유지 모드에서 틱마다 카메라를 돌릴 각도 (모션 블러 확인용) */
@@ -78,7 +78,7 @@ final class Bench {
         if (mc.thePlayer == null) return;
         // 가상 화면에서는 창이 늘 초점을 잃은 상태라, 일시정지 메뉴가 뜨지 않게 함
         mc.gameSettings.pauseOnLostFocus = false;
-        if (mc.currentScreen != null) mc.displayGuiScreen(null);
+        if (mc.currentScreen != null && !DEMO.contains("menu")) mc.displayGuiScreen(null);
         ticks++;
         if (stage >= 0 && stage < ROUNDS * 2 && DEMO.isEmpty()) particles(mc);
         if (stage == -1) {
@@ -174,6 +174,35 @@ final class Bench {
             if (stageTicks % 6 == 0) p.swingItem();
         }
         if (DEMO.contains("fire")) p.setFire(5);
+        if (DEMO.contains("sneak")) {
+            // 웅크리기 키를 1.5초 누르고 1.5초 떼기를 반복, 땅을 비스듬히 내려다봄 (화면 높이 변화 측정용)
+            if (stageTicks == 0) { p.rotationPitch = p.prevRotationPitch = 30; p.rotationYaw = p.prevRotationYaw = 0; }
+            KeyBinding.setKeyBindState(mc.gameSettings.keyBindSneak.getKeyCode(), stageTicks % 60 < 30);
+            if (stageTicks % 60 == 25 || stageTicks % 60 == 55) {
+                line(String.format(java.util.Locale.ROOT, "웅크리기 %s: 화면 눈높이 %.3f (원래 %.3f)",
+                        stageTicks % 60 == 25 ? "앉음" : "섬", OldSneak.eyeHeight(p), p.getEyeHeight()));
+            }
+        }
+        if (DEMO.contains("armor")) {
+            if (stageTicks == 0) {
+                final net.minecraft.server.integrated.IntegratedServer server = mc.getIntegratedServer();
+                if (server != null) server.addScheduledTask(new Runnable() {
+                    @Override
+                    public void run() {
+                        for (Object o : server.getConfigurationManager().playerEntityList) {
+                            net.minecraft.entity.player.EntityPlayerMP pl = (net.minecraft.entity.player.EntityPlayerMP) o;
+                            pl.inventory.armorInventory[0] = new ItemStack(Items.golden_boots);
+                            pl.inventory.armorInventory[1] = new ItemStack(Items.iron_leggings);
+                            pl.inventory.armorInventory[2] = new ItemStack(Items.diamond_chestplate);
+                            pl.inventory.armorInventory[3] = new ItemStack(Items.diamond_helmet);
+                        }
+                    }
+                });
+            }
+            mc.gameSettings.thirdPersonView = 2;
+        }
+        // 다문 메뉴의 1.7 애니메이션 설정 화면 열기 (글자 확인용)
+        if (DEMO.contains("menu") && stageTicks == 20) Damoon.open(new net.damoon.core.common.ui.MenuUi(net.damoon.core.common.Modules.get("oldanim")), null);
         if (DEMO.contains("hurt") && stageTicks % 12 == 0) p.performHurtAnimation();
         if (DEMO.contains("freelook")) {
             KeyBinding.setKeyBindState(DamoonCore.freelookKey.getKeyCode(), true);

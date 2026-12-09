@@ -29,7 +29,10 @@
     "ParticleLightMixin",
     "LightCacheMixin",
     "LivingAccessor",
-    "LevelRendererMixin"
+    "LevelRendererMixin",
+    "KeyMappingAccessor",
+    "KeybindsMixin",
+    "HumanoidArmorLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -27,13 +27,16 @@ public final class Modules {
 
     static {
         // ---------- 전투 (맨 앞: 1.7 애니메이션은 필수) ----------
-        mod("oldanim", "1.7 애니메이션", "1.7 시절 칼 막기·블록히트·휘두르기 모션", Category.COMBAT, Icons.SWORD, true)
+        mod("oldanim", "1.7 애니메이션", "1.7 시절 웅크리기·칼 막기·블록히트·휘두르기 모션", Category.COMBAT, Icons.SWORD, true)
                 .recommended()
+                // 1.8.9: 화면만 바뀜. 1.21: 웅크린 몸이 실제로 더 낮아서 화면을 올리면 조준도 같이 올려야 함 → 서버 판정에 닿으므로 기본은 끔
+                .add(Setting.bool("sneak", "1.7 웅크리기 (부드럽게 앉고 천천히 일어나기)", true).only("1.8.9"))
+                .add(Setting.bool("sneakheight", "1.7 웅크리기 (화면·조준이 조금만 내려감)", false).only("!1.8.9"))
                 .add(Setting.bool("block", "칼 막기 (우클릭)", true).only("!1.8.9"))
                 .add(Setting.bool("blockhit", "블록히트 (막으며 휘두르기)", true))
                 .add(Setting.bool("swing", "공격 쿨다운 모션 없애기", true).only("!1.8.9"))
-                .add(Setting.bool("armorred", "맞으면 갑옷도 빨갛게", true).only("1.8.9"))
-                .add(Setting.bool("usingswing", "먹는 중·활 당기는 중에도 휘두르기 보이기", true).only("1.8.9"));
+                .add(Setting.bool("armorred", "맞으면 갑옷도 빨갛게", true))
+                .add(Setting.bool("usingswing", "먹는 중·활 당기는 중에도 휘두르기 보이기", true));
         mod("crosshair", "십자선 꾸미기", "모양·색·크기를 바꾼 나만의 십자선", Category.COMBAT, Icons.CROSSHAIR, false)
                 .add(Setting.choice("shape", "모양", 0, "십자", "점", "원", "십자 + 점", "T자"))
                 .add(Setting.color("color", "색", 0))

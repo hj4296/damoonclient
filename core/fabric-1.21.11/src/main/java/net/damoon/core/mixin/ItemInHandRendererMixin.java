@@ -2,6 +2,7 @@ package net.damoon.core.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.damoon.core.OldAnim;
 import net.damoon.core.common.Cfg;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -27,6 +28,9 @@ public abstract class ItemInHandRendererMixin {
 
     @Shadow
     protected abstract void swingArm(float swingProgress, PoseStack poseStack, int side, HumanoidArm arm);
+
+    @Shadow
+    protected abstract void applyItemArmAttackTransform(PoseStack pose, HumanoidArm arm, float swingProgress);
 
     /** 지금 그리는 손이 '1.7 칼 막기' 상태인지 (렌더 스레드 전용) */
     @Unique
@@ -78,5 +82,16 @@ public abstract class ItemInHandRendererMixin {
         pose.mulPose(Axis.XP.rotationDegrees(-102.25F));
         pose.mulPose(Axis.YP.rotationDegrees(q * 13.365F));
         pose.mulPose(Axis.ZP.rotationDegrees(q * 78.05F));
+    }
+
+    /** 1.7 애니메이션: 먹는 중·마시는 중·활 당기는 중에도 휘두르는 회전 (1.7/1.8.9 처럼, 팔 위치를 잡은 바로 뒤) */
+    @Inject(method = "renderArmWithItem", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;applyItemArmTransform(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/HumanoidArm;F)V"))
+    private void damoon$usingSwing(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
+                                   ItemStack stack, float equip, PoseStack pose, SubmitNodeCollector buffers, int light, CallbackInfo ci) {
+        if (swing <= 0.0F || !player.isUsingItem() || player.getUsedItemHand() != hand || player.getUseItemRemainingTicks() <= 0) return;
+        if (!Cfg.onAnd("oldanim", "usingswing") || !OldAnim.swingsWhileUsing(stack)) return;
+        HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        this.applyItemArmAttackTransform(pose, arm, swing);
     }
 }
