@@ -26,7 +26,8 @@ const progress = p => {
 (async () => {
   // E2E_OPTIMIZE=1 이면 실제 사용자처럼 최적화 모드팩(소듐 등)도 같이 설치해서 다문 코어와 충돌이 없는지 봄
   let inst = instances.create({ name: `e2e ${loader} ${mc}`, mc, loader, optimize: process.env.E2E_OPTIMIZE === '1' });
-  inst = instances.save({ ...inst, damoonCore: false, capes: false }); // 방금 빌드한 jar를 직접 넣음
+  // 방금 빌드한 jar를 직접 넣음. E2E_JAVA 가 있으면 그 자바로 실행 (프로파일용)
+  inst = instances.save({ ...inst, damoonCore: false, capes: false, ...(process.env.E2E_JAVA ? { javaPath: process.env.E2E_JAVA } : {}) });
   const gameDir = P.instanceDir(inst.id);
   fs.mkdirSync(path.join(gameDir, 'mods'), { recursive: true });
 

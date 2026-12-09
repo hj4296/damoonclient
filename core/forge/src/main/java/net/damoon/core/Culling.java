@@ -29,6 +29,17 @@ public final class Culling {
 
     /** 엔티티 종류: 0 = 몹, 1 = 아이템·경험치·그림 등, 2 = 다른 플레이어, -1 = 건드리지 않음 */
     public static int kind(Entity e) {
+        int tick = Perf.tick;
+        EntityKind c = (EntityKind) e;
+        int k = c.damoon$cachedKind(tick);
+        if (k == Integer.MIN_VALUE) {
+            k = computeKind(e);
+            c.damoon$storeKind(tick, k);
+        }
+        return k;
+    }
+
+    private static int computeKind(Entity e) {
         Minecraft mc = Minecraft.getMinecraft();
         if (e == mc.getRenderViewEntity() || e == mc.thePlayer) return -1;
 //#if MC >= 1.9
@@ -57,8 +68,8 @@ public final class Culling {
             for (Entity e : w.loadedEntityList) {
                 int k = kind(e);
                 // 플레이어·이름 붙은 몹은 벽 너머 이름이 보여야 해서 빼 둠
-                if (k != 0 && k != 1 || e.hasCustomName()) continue;
-                if (Perf.cullEntity(k, e.getDistanceSqToEntity(view))) continue;
+                if (k != 0 && k != 1) continue;
+                if (Perf.cullEntity(k, e.getDistanceSqToEntity(view)) || ((EntityKind) e).damoon$named(Perf.tick)) continue;
                 AxisAlignedBB b = e.getEntityBoundingBox();
                 if (b != null) Occlusion.add(e, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
             }

@@ -101,7 +101,7 @@ final class Bench {
                 mc.thePlayer.rotationYaw += SPIN;
             }
             if (!DEMO.isEmpty()) demo(mc);
-            if (++stageTicks % 100 == 0) line("유지(" + HOLD + "): " + Minecraft.getDebugFPS() + " FPS");
+            if (++stageTicks % 100 == 0) line("유지(" + HOLD + "): " + Minecraft.getDebugFPS() + " FPS (월드 해상도 " + Math.round(net.damoon.core.common.RenderScale.current() * 100) + "%)");
             return;
         }
         if (stage >= ROUNDS * 2) return;
@@ -176,7 +176,8 @@ final class Bench {
         // 글자 확인: 색·굵게·기울임·밑줄·취소선·한글·흔들리는 글자가 섞인 채팅과 F3 화면 (빠른 그리기 엔진 켬/끔 비교용)
         if (DEMO.contains("text")) {
             mc.gameSettings.showDebugInfo = true;
-            if (stageTicks == 20) {
+            // 채팅은 10초 뒤 사라지므로 '유지' 줄(100틱마다)을 적기 2초 전마다 다시 띄움 (사진에 나오게)
+            if (stageTicks % 100 == 60) {
                 String[] lines = {
                     "\u00a7a초록 \u00a7c빨강 \u00a79파랑 \u00a7e노랑 \u00a7fwhite \u00a77gray 0123456789",
                     "\u00a7l굵게 bold \u00a7r\u00a7o기울임 italic \u00a7r\u00a7n밑줄 underline \u00a7r\u00a7m취소선 strike",

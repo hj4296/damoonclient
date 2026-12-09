@@ -75,7 +75,7 @@ final class Bench {
         if (HOLD != null) {
             if (SPIN != 0) mc.player.setYRot(mc.player.getYRot() + SPIN);
             if (!DEMO.isEmpty()) demo(mc);
-            if (++stageTicks % 100 == 0) line("유지(" + HOLD + "): " + mc.getFps() + " FPS");
+            if (++stageTicks % 100 == 0) line("유지(" + HOLD + "): " + mc.getFps() + " FPS (월드 해상도 " + Math.round(net.damoon.core.common.RenderScale.current() * 100) + "%)");
             return;
         }
         if (stage >= ROUNDS * 2) return;

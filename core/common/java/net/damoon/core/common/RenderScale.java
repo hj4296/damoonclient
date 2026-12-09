@@ -10,6 +10,8 @@ package net.damoon.core.common;
  */
 public final class RenderScale {
     private static final boolean NOSCALE = Boolean.getBoolean("damoon.bench.noscale");
+    /** 화면 확인용: 배율을 이 값으로 고정 (예: 0.5) */
+    private static final float FORCE = parseForce(System.getProperty("damoon.bench.scale"));
     private static final float DOWN = 0.1f, UP = 0.05f;
     private static final long SECOND = 1_000_000_000L, HOLD = 20 * SECOND;
 
@@ -29,7 +31,9 @@ public final class RenderScale {
             boolean c = false;
             try {
                 c = Damoon.platform != null && (Damoon.platform.hasMod("iris") || Damoon.platform.hasMod("oculus")
-                        || Damoon.platform.hasMod("optifabric") || Damoon.platform.hasMod("resolutioncontrol"));
+                        || Damoon.platform.hasMod("optifabric") || Damoon.platform.hasMod("resolutioncontrol"))
+                        // 옵티파인(1.8.9~1.12.2)은 모드 이름으로 안 잡혀서 클래스로 확인 (셰이더가 화면 버퍼를 직접 다룸)
+                        || hasClass("optifine.OptiFineClassTransformer") || hasClass("net.optifine.Config");
             } catch (Throwable ignored) {
                 // 모르면 없다고 봄
             }
@@ -45,6 +49,7 @@ public final class RenderScale {
             if (!Perf.benchOff) reset();
             return 1f;
         }
+        if (FORCE > 0) return scale = FORCE;
         if (!Cfg.flag("renderscale", "auto")) {
             windowStart = 0;
             scale = clamp((float) (Cfg.num("renderscale", "fixed") / 100.0), 0.25f, 1f);
@@ -100,6 +105,23 @@ public final class RenderScale {
         windowStart = 0;
         frames = 0;
         probing = false;
+    }
+
+    private static float parseForce(String v) {
+        try {
+            return v == null ? 0f : clamp(Float.parseFloat(v), 0.25f, 1f);
+        } catch (NumberFormatException e) {
+            return 0f;
+        }
+    }
+
+    private static boolean hasClass(String name) {
+        try {
+            Class.forName(name, false, RenderScale.class.getClassLoader());
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static float clamp(float v, float lo, float hi) {
