@@ -12,6 +12,20 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
+//#elseif MC >= 26.3
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import net.minecraft.client.renderer.RenderPipelines;
+import java.util.Optional;
+//#elseif MC >= 26.2
+import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import net.minecraft.client.renderer.RenderPipelines;
+import java.util.Optional;
 //#elseif MC >= 1.21.11
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -113,6 +127,22 @@ public final class RenderScaler {
                 pass.setUniform("InSampler", scaled.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                 pass.draw(3, 1, 0, 0);
             }
+//#elseif MC >= 26.3
+            try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
+                    .createRenderPass(() -> "damoon render scale", main.getColorTextureView(), Optional.empty())) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT));
+                RenderSystem.bindDefaultUniforms(pass);
+                pass.setUniform("InSampler", scaled.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.draw(3, 1, 0, 0);
+            }
+//#elseif MC >= 26.2
+            try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
+                    .createRenderPass(() -> "damoon render scale", main.getColorTextureView(), Optional.empty())) {
+                pass.setPipeline(RenderPipelines.TRACY_BLIT);
+                RenderSystem.bindDefaultUniforms(pass);
+                pass.bindTexture("InSampler", scaled.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.draw(3, 1, 0, 0);
+            }
 //#elseif MC >= 1.21.11
             try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                     .createRenderPass(() -> "damoon render scale", main.getColorTextureView(), OptionalInt.empty())) {
@@ -133,9 +163,11 @@ public final class RenderScaler {
 
     private static RenderTarget create(int w, int h) {
         RenderTarget t;
-//#if MC >= 26.4
+//#if MC >= 26.3
         // 원래 게임의 화면 버퍼(MainTarget)와 같은 형식
         t = new TextureTarget("damoon render scale", w, h, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+//#elseif MC >= 26.2
+        t = new TextureTarget("damoon render scale", w, h, true, GpuFormat.RGBA8_UNORM);
 //#elseif MC >= 1.21.5
         t = new TextureTarget("damoon render scale", w, h, true);
 //#elseif MC >= 1.21.3

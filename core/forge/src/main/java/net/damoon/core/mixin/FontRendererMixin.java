@@ -27,7 +27,8 @@ public abstract class FontRendererMixin {
     @Shadow private boolean underlineStyle;
     @Shadow private boolean strikethroughStyle;
 
-    @Shadow protected abstract void bindTexture(ResourceLocation location);
+    /** 포지가 덧붙인 메서드라 난독화 이름이 없음 */
+    @Shadow(remap = false) protected abstract void bindTexture(ResourceLocation location);
 
     @Shadow
     private ResourceLocation getUnicodePageLocation(int page) {
@@ -45,12 +46,12 @@ public abstract class FontRendererMixin {
     }
 
     /** 밑줄·취소선은 글자 위에 그려야 하므로 그 전에 모아 둔 글자를 먼저 그림 */
-    @Inject(method = "doDraw", at = @At("HEAD"))
+    @Inject(method = "doDraw", at = @At("HEAD"), remap = false)
     private void damoon$batchLines(float width, CallbackInfo ci) {
         if (FontBatch.on() && (underlineStyle || strikethroughStyle)) FontBatch.flush();
     }
 
-    @Inject(method = "setColor", at = @At("HEAD"))
+    @Inject(method = "setColor", at = @At("HEAD"), remap = false)
     private void damoon$batchColor(float r, float g, float b, float a, CallbackInfo ci) {
         FontBatch.color(r, g, b, a);
     }

@@ -109,6 +109,11 @@ public final class Perf {
         return particles && (count >= maxParticles || dist2 > particleDist2);
     }
 
+    /** 멀리(16블록 넘게) 있는 떨어진 아이템 더미는 모델을 하나만 그림 (빠른 그리기 엔진) */
+    public static int itemModels(int original, double dist2) {
+        return fastRender && original > 1 && dist2 > 16 * 16 ? 1 : original;
+    }
+
     public static boolean cullBlockEntity(double dist2) {
         return blockEntities && dist2 > blockEntityDist2;
     }
