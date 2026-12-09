@@ -37,7 +37,10 @@ const progress = p => {
     fs.copyFileSync(jar, path.join(gameDir, 'mods', path.basename(jar)));
     log(`${label} 넣음: ${path.basename(jar)}`);
   }
-  if (loader === 'fabric') await mods.install('fabric-api', { gameDir, mc, loader, onLog: log });
+  // 다문 코어는 Fabric API 없이 동작함. 다른 모드 시험용으로만 E2E_FABRIC_API=1 이면 넣음
+  if (loader === 'fabric' && process.env.E2E_FABRIC_API === '1') await mods.install('fabric-api', { gameDir, mc, loader, onLog: log });
+  // 첫 실행 안내 화면(접근성 안내 등)이 시험을 막지 않게 게임 설정을 미리 씀
+  if (process.env.E2E_OPTIONS) fs.writeFileSync(path.join(gameDir, 'options.txt'), process.env.E2E_OPTIONS.replace(/\\n/g, '\n'));
 
   const version = await versions.resolveVersion(prep.inst.versionId);
   const installed = await installVersion(version, gameDir, progress);

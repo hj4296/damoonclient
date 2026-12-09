@@ -1,0 +1,7 @@
+// 다문 코어 (Fabric): 한 소스(src/)로 여러 마인크래프트 버전용 jar를 만듦
+//   src 안의 //#if MC >= 1.20 ... //#elseif ... //#else ... //#endif 를 버전마다 골라 build/pre 에 풀어 놓고 컴파일
+//   1.21.11 까지(난독화된 버전)는 remap 플러그인, 26.1 부터(난독화 없음)는 일반 플러그인
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+}

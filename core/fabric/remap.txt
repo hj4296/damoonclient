@@ -1,0 +1,66 @@
+# 버전마다 이름만 바뀐 것을 빌드할 때 바꿈 (위에서부터 차례로, 단어 단위)
+# 형식: 조건: 지금 이름 -> 그 버전의 이름
+# 소스는 최신(1.21.11) 이름으로 씀
+
+MC < 1.21.11: Identifier -> ResourceLocation
+MC < 1.21: ResourceLocation.fromNamespaceAndPath( -> new ResourceLocation(
+MC < 1.21.2: ItemUseAnimation -> UseAnim
+MC < 1.21.6: getCurrentVersion().name() -> getCurrentVersion().getName()
+MC < 1.21.2: net.minecraft.server.level.ParticleStatus -> net.minecraft.client.ParticleStatus
+MC < 1.21.11: net/minecraft/client/renderer/rendertype/RenderTypes -> net/minecraft/client/renderer/RenderType
+MC < 1.21.11: net/minecraft/client/renderer/rendertype/RenderType -> net/minecraft/client/renderer/RenderType
+MC < 1.21.11: net.minecraft.client.renderer.rendertype.RenderTypes -> net.minecraft.client.renderer.RenderType
+MC < 1.21.11: net.minecraft.client.renderer.rendertype.RenderType -> net.minecraft.client.renderer.RenderType
+MC < 1.21.11: RenderTypes -> RenderType
+MC < 1.21: net.minecraft.client.gui.screens.options.OptionsScreen -> net.minecraft.client.gui.screens.OptionsScreen
+MC < 1.20.5: net.minecraft.world.level.chunk.status.ChunkStatus -> net.minecraft.world.level.chunk.ChunkStatus
+MC < 1.19: Component.literal( -> new net.minecraft.network.chat.TextComponent(
+MC < 1.19: Component.translatable( -> new net.minecraft.network.chat.TranslatableComponent(
+MC < 1.20: .level() -> .level
+MC < 1.19.4: net/minecraft/world/item/ItemDisplayContext -> net/minecraft/client/renderer/block/model/ItemTransforms$TransformType
+MC < 1.19.3: com.mojang.math.Axis -> com.mojang.math.Vector3f
+MC < 1.19.3: Axis.XP -> Vector3f.XP
+MC < 1.19.3: Axis.YP -> Vector3f.YP
+MC < 1.19.3: Axis.ZP -> Vector3f.ZP
+MC < 1.17: .getYRot() -> .yRot
+MC < 1.17: .getXRot() -> .xRot
+MC < 1.17: .isCurrentlyGlowing() -> .isGlowing()
+MC < 1.17: .getEyePosition() -> .getEyePosition(1.0F)
+MC < 1.15: Pose.CROUCHING -> Pose.SNEAKING
+MC < 1.15: .getWindow() -> .window
+MC < 1.15: keyShift -> keySneak
+MC < 1.15: ClientLevel -> MultiPlayerLevel
+MC < 1.15: import com.mojang.blaze3d.systems.RenderSystem; -> import com.mojang.blaze3d.platform.GlStateManager;
+MC < 1.15: RenderSystem. -> GlStateManager.
+MC < 1.15: net.minecraft.client.renderer.culling.Frustum -> net.minecraft.client.renderer.culling.Culler
+MC < 1.15: Frustum -> Culler
+MC >= 26.1: GuiGraphics -> GuiGraphicsExtractor
+MC >= 26.1: void render(GuiGraphicsExtractor -> void extractRenderState(GuiGraphicsExtractor
+MC >= 26.1: void renderBackground(GuiGraphicsExtractor -> void extractBackground(GuiGraphicsExtractor
+MC >= 26.1: g.drawString( -> g.text(
+MC >= 26.1: g.renderItem( -> g.item(
+MC >= 26.1: RenderTypes.entityCutoutNoCull( -> RenderTypes.entityCutout(
+MC >= 26.1 && MC < 26.3: new OptionsScreen((Screen) parent, mc().options) -> new OptionsScreen((Screen) parent, mc().options, false)
+MC >= 26.2: mc.screen -> mc.gui.screen()
+MC >= 26.2: mc().screen -> mc().gui.screen()
+MC >= 26.2: mc.setScreen( -> mc.gui.setScreen(
+MC >= 26.2: mc().setScreen( -> mc().gui.setScreen(
+MC >= 26.2: mc.getOverlay() -> mc.gui.overlay()
+MC >= 26.2: .getMainCamera() -> .mainCamera()
+MC >= 26.2: mc.getMainRenderTarget() -> mc.gameRenderer.mainRenderTarget()
+MC >= 26.2: mc.gui.getDebugOverlay() -> mc.getDebugOverlay()
+MC >= 26.2: "renderArmWithItem" -> "submitArmWithItem"
+MC >= 26.3: import org.lwjgl.glfw.GLFW; -> import com.mojang.blaze3d.platform.InputConstants;
+MC >= 26.3: GLFW.GLFW_KEY_C -> InputConstants.KEY_C
+MC >= 26.3: GLFW.GLFW_KEY_RIGHT_SHIFT -> InputConstants.KEY_RSHIFT
+MC >= 26.3: GLFW.GLFW_KEY_LEFT_ALT -> InputConstants.KEY_LALT
+MC >= 26.3: GLFW.GLFW_KEY_ENTER -> InputConstants.KEY_RETURN
+MC >= 26.3: GLFW.GLFW_KEY_ESCAPE -> InputConstants.KEY_ESCAPE
+MC >= 26.3: GLFW.GLFW_KEY_BACKSPACE -> InputConstants.KEY_BACKSPACE
+MC >= 26.3: InputConstants.Type.KEYSYM -> InputConstants.Type.KEYBOARD
+MC >= 26.3: com.mojang.blaze3d.opengl.GlTexture -> com.mojang.renderpearl.backend.opengl.GlTexture
+MC >= 26.3: com.mojang.blaze3d.textures.GpuTexture -> com.mojang.renderpearl.api.textures.GpuTexture
+MC >= 26.3: ItemInHandRenderer -> FirstPersonHandsAndItemsRenderer
+MC >= 26.3: .mulPose(Axis.XP.rotationDegrees( -> .rotateDegrees(Axis.XP, (
+MC >= 26.3: .mulPose(Axis.YP.rotationDegrees( -> .rotateDegrees(Axis.YP, (
+MC >= 26.3: .mulPose(Axis.ZP.rotationDegrees( -> .rotateDegrees(Axis.ZP, (

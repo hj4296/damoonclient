@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { P, ensureDir } = require('./paths');
 const { getJsonCached, download } = require('./http');
+const { allowed } = require('./rules');
 
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const MIN_VERSION = '1.8.9';
@@ -57,6 +58,8 @@ function mergeVersion(child, parent) {
   const seen = new Set();
   merged.libraries = [];
   for (const lib of [...(child.libraries || []), ...(parent.libraries || [])]) {
+    // 이 OS에서 안 쓰는 라이브러리는 빼고 중복을 판단 (1.17~1.18: 맥 전용 LWJGL 3.2.1이 3.2.2를 밀어내던 문제)
+    if (!allowed(lib.rules)) continue;
     const k = libKey(lib);
     if (seen.has(k)) continue;
     seen.add(k);

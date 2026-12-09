@@ -226,6 +226,18 @@ t('Fabric 26.3 병합 + 실행 인자 (Java 25 → ZGC)', () => {
   assert.ok(!args.join(' ').includes('${'), '치환 안 된 변수 없음');
 });
 
+t('1.17~1.18 로더 병합: OS별 LWJGL 중 이 OS 것만 남김', () => {
+  const lw = (v, rules, natives) => ({ name: `org.lwjgl:lwjgl:${v}`, rules, ...(natives ? { natives } : {}),
+    downloads: { artifact: { path: `org/lwjgl/lwjgl/${v}/lwjgl-${v}.jar`, url: 'https://x/' + v } } });
+  const mac = [{ action: 'allow', os: { name: 'osx' } }];
+  const notMac = [{ action: 'allow' }, { action: 'disallow', os: { name: 'osx' } }];
+  const v118 = { id: '1.18.2', libraries: [lw('3.2.1', mac), lw('3.2.2', notMac), lw('3.2.1', mac, { osx: 'natives-macos' }), lw('3.2.2', notMac, { linux: 'natives-linux', windows: 'natives-windows' })] };
+  const m = mergeVersion({ id: 'fabric-1.18.2', inheritsFrom: '1.18.2', libraries: [] }, { ...v118, clientJarId: '1.18.2', baseVersion: '1.18.2' });
+  const want = process.platform === 'darwin' ? '3.2.1' : '3.2.2';
+  assert.deepStrictEqual(m.libraries.map(l => l.name), [`org.lwjgl:lwjgl:${want}`, `org.lwjgl:lwjgl:${want}`]);
+  assert.ok(planLibraries(m).classpath.some(c => c.includes(`lwjgl-${want}.jar`)));
+});
+
 t('JVM 플래그: Java 21 저메모리 → G1, 고메모리 → 세대별 ZGC', () => {
   assert.ok(jvmFlags({ javaVersion: { majorVersion: 21 } }, 2048).includes('-XX:+UseG1GC'));
   const f = jvmFlags({ javaVersion: { majorVersion: 21 } }, 8192);
@@ -338,96 +350,60 @@ t('인스턴스 생성/수정 + 모드 켜기/끄기', () => {
   }
 
   {
-    // 1.7 애니메이션: 다문 코어 버전은 코어 설정, 그 밖의 버전은 맞는 모드 설치 (Modrinth 대신 가짜 설치기)
+    // 1.7 애니메이션: 다문 코어 설정만 바꾸고, 다른 모드는 설치하지 않음 (예전에 넣은 모드는 치움)
     const oldanim = require('../src/core/oldanim');
     const gd = path.join(process.env.DAMOON_HOME, 'oldanim-test');
     const md = path.join(gd, 'mods');
     fs.mkdirSync(md, { recursive: true });
     const manifestFile = path.join(md, '.damoon-mods.json');
     const readMan = () => { try { return JSON.parse(fs.readFileSync(manifestFile, 'utf8')); } catch { return {}; } };
-    const calls = [];
-    // slug → 설치되는 [프로젝트 id, 파일, slug] (첫 번째가 주 모드)
-    const fake = (avail) => async (slug, { gameDir }) => {
-      calls.push(slug);
-      if (!avail[slug]) return null;
-      const man = readMan();
-      for (const [id, file, sl] of avail[slug]) {
-        if (man[id]) continue;
-        fs.writeFileSync(path.join(gameDir, 'mods', file), 'x');
-        man[id] = { title: sl, slug: sl, versionId: 'v', filename: file, enabled: true };
-      }
-      fs.writeFileSync(manifestFile, JSON.stringify(man));
-      return man[avail[slug][0][0]];
-    };
 
     // 다문 코어: 설정 파일에 on.oldanim을 쓰되 다른 줄은 그대로
     const props = oldanim.propsFile(gd);
     fs.mkdirSync(path.dirname(props), { recursive: true });
     fs.writeFileSync(props, '#Damoon Client\non.zoom=true\nset.zoom.level=4\n');
-    let p = await oldanim.ensure({ mc: '1.21.11', loader: 'fabric' }, gd, { core: true, install: fake({}) });
+    let p = await oldanim.ensure({ mc: '1.21.11', loader: 'fabric' }, gd, { core: true });
     assert.deepStrictEqual(p, { oldAnimApplied: true });
     assert.strictEqual(oldanim.getProp(props, 'on.oldanim'), 'true');
     assert.strictEqual(oldanim.getProp(props, 'set.zoom.level'), '4');
     // 게임 안에서 끈 값은 런처 설정이 그대로면 덮어쓰지 않음
     oldanim.setProp(props, 'on.oldanim', 'false');
-    p = await oldanim.ensure({ mc: '1.21.11', loader: 'fabric', oldAnimApplied: true }, gd, { core: true, install: fake({}) });
+    p = await oldanim.ensure({ mc: '1.21.11', loader: 'fabric', oldAnimApplied: true }, gd, { core: true });
     assert.deepStrictEqual(p, {});
     assert.strictEqual(oldanim.getProp(props, 'on.oldanim'), 'false');
     // 런처에서 끄면 끔
     oldanim.setProp(props, 'on.oldanim', 'true');
-    p = await oldanim.ensure({ mc: '1.21.11', loader: 'fabric', oldAnim: false, oldAnimApplied: true }, gd, { core: true, install: fake({}) });
+    p = await oldanim.ensure({ mc: '1.21.11', loader: 'fabric', oldAnim: false, oldAnimApplied: true }, gd, { core: true });
     assert.strictEqual(oldanim.getProp(props, 'on.oldanim'), 'false');
     assert.strictEqual(p.oldAnimApplied, false);
-    assert.deepStrictEqual(calls, [], '코어 버전은 모드를 받지 않음');
 
-    // 다른 버전: 앞의 후보가 없으면 다음 후보, 필수 라이브러리도 기록 (공용 Fabric API는 빼고)
-    const avail = {
-      'sword-blocking': [['SWB', 'sword-blocking-2.1.jar', 'sword-blocking'], ['P7dR8mSH', 'fabric-api-1.jar', 'P7dR8mSH'], ['LIB', 'somelib-1.jar', 'LIB']],
-    };
-    const inst = { mc: '1.20.1', loader: 'fabric' };
-    p = await oldanim.ensure(inst, gd, { install: fake(avail) });
-    assert.deepStrictEqual(calls, ['animations', 'oldcombatmod', 'sword-blocking']);
-    assert.deepStrictEqual(p.oldAnimMod.files, ['sword-blocking-2.1.jar', 'somelib-1.jar']);
-    assert.strictEqual(p.oldAnimMod.slug, 'sword-blocking');
-    // 이미 넣었으면 다시 받지 않음
-    calls.length = 0;
-    const inst2 = { ...inst, ...p };
-    p = await oldanim.ensure(inst2, gd, { install: fake(avail) });
-    assert.deepStrictEqual(calls, []);
-    assert.deepStrictEqual(p, {});
-    // 끄면 런처가 넣은 것만 지움 (Fabric API는 남김)
-    p = await oldanim.ensure({ ...inst2, oldAnim: false }, gd, { install: fake(avail) });
-    assert.strictEqual(p.oldAnimMod, null);
+    // 예전 런처(1.5.0)가 넣었던 모드: 런처가 넣은 파일만 치우고, 다른 모드(Fabric API)는 남김
+    for (const f of ['sword-blocking-2.1.jar', 'somelib-1.jar', 'fabric-api-1.jar']) fs.writeFileSync(path.join(md, f), 'x');
+    fs.writeFileSync(manifestFile, JSON.stringify({
+      SWB: { title: 'Sword Blocking', slug: 'sword-blocking', filename: 'sword-blocking-2.1.jar', enabled: true },
+      LIB: { title: 'lib', slug: 'lib', filename: 'somelib-1.jar', enabled: true },
+      P7dR8mSH: { title: 'Fabric API', slug: 'fabric-api', filename: 'fabric-api-1.jar', enabled: true },
+    }));
+    const old = { slug: 'sword-blocking', title: 'Sword Blocking', files: ['sword-blocking-2.1.jar', 'somelib-1.jar'], mc: '1.20.1', loader: 'fabric' };
+    const logs = [];
+    p = await oldanim.ensure({ mc: '1.20.1', loader: 'fabric', oldAnimMod: old }, gd, { onLog: s => logs.push(s) });
+    assert.deepStrictEqual(p, { oldAnimMod: null });
     assert.ok(!fs.existsSync(path.join(md, 'sword-blocking-2.1.jar')) && !fs.existsSync(path.join(md, 'somelib-1.jar')));
     assert.ok(fs.existsSync(path.join(md, 'fabric-api-1.jar')));
     assert.ok(!readMan().SWB && !readMan().LIB && readMan().P7dR8mSH);
-    // 다시 켜고 나서 다문 코어가 켜지면, 겹치지 않게 런처가 넣은 모드를 치움
-    p = await oldanim.ensure(inst, gd, { install: fake(avail) });
-    assert.ok(fs.existsSync(path.join(md, 'sword-blocking-2.1.jar')));
-    p = await oldanim.ensure({ ...inst, ...p }, gd, { core: true, install: fake(avail) });
-    assert.strictEqual(p.oldAnimMod, null);
-    assert.ok(!fs.existsSync(path.join(md, 'sword-blocking-2.1.jar')));
-    // 사용자가 직접 넣은 1.7 애니메이션 모드가 있으면 그걸 씀
-    calls.length = 0;
-    const man = readMan();
-    man.OWN = { title: 'OldCombatMod', slug: 'oldcombatmod', filename: 'oldcombat.jar', enabled: true };
-    fs.writeFileSync(manifestFile, JSON.stringify(man));
-    p = await oldanim.ensure(inst, gd, { install: fake(avail) });
-    assert.deepStrictEqual(calls, []);
-    // 바닐라·맞는 모드가 없는 버전
-    p = await oldanim.ensure({ mc: '1.21.11', loader: 'vanilla' }, gd, { install: fake(avail) });
+    assert.ok(logs.some(l => /치웠습니다/.test(l)));
+    // 코어가 없는 조합(바닐라 등)에서는 아무것도 받지 않음
+    const before = fs.readdirSync(md).sort();
+    p = await oldanim.ensure({ mc: '1.21.11', loader: 'vanilla' }, gd);
     assert.deepStrictEqual(p, {});
-    const logs = [];
-    p = await oldanim.ensure({ mc: '1.12.2', loader: 'forge' }, path.join(gd, 'none'), { install: fake({}), onLog: s => logs.push(s) });
-    assert.strictEqual(p.oldAnimMod, null);
-    assert.ok(logs.some(l => /아직 없습니다/.test(l)));
-    // 안내: 코어 / 모드 / 없음
-    const compat = async (slug, mc) => (slug === 'oldcombatmod' && mc === '1.21.1') ? { id: 'x' } : null;
-    assert.deepStrictEqual(await oldanim.info({ mc: '1.21.1', loader: 'fabric' }, true, compat), { method: 'core' });
-    assert.deepStrictEqual(await oldanim.info({ mc: '1.21.1', loader: 'fabric' }, false, compat), { method: 'mod', slug: 'oldcombatmod' });
-    assert.deepStrictEqual(await oldanim.info({ mc: '1.12.2', loader: 'forge' }, false, compat), { method: 'none' });
-    assert.deepStrictEqual(await oldanim.info({ mc: '1.21.11', loader: 'vanilla' }, false, compat), { method: 'none' });
-    n++; console.log('✓ 1.7 애니메이션: 다문 코어 설정 / 버전에 맞는 모드 설치·끄기');
+    p = await oldanim.ensure({ mc: '1.21.11', loader: 'vanilla', oldAnimApplied: true }, gd);
+    assert.deepStrictEqual(p, { oldAnimApplied: undefined });
+    assert.deepStrictEqual(fs.readdirSync(md).sort(), before);
+    assert.ok(!('install' in oldanim) && !('CANDIDATES' in oldanim));
+    // 안내: 코어 / 없음
+    assert.deepStrictEqual(await oldanim.info({ mc: '1.21.1', loader: 'fabric' }, true), { method: 'core' });
+    assert.deepStrictEqual(await oldanim.info({ mc: '1.21.11', loader: 'vanilla' }, false), { method: 'none' });
+    n++; console.log('✓ 1.7 애니메이션: 다문 코어 설정만, 예전에 넣은 모드는 치움');
   }
 
   fs.rmSync(process.env.DAMOON_HOME, { recursive: true, force: true });

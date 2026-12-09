@@ -143,7 +143,14 @@ async function installVersion(version, gameDir, onProgress = () => {}, { verify 
   const plan = planLibraries(version);
   await downloadAll(plan.tasks, { concurrency: 16, onProgress, label: '라이브러리', quick });
   const nativesDir = path.join(P.versionDir(version.id), 'natives');
-  if (!quick || !fs.existsSync(nativesDir)) extractNatives(plan.natives, nativesDir);
+  // 풀 네이티브 jar 목록이 바뀌었으면(런처 업데이트 등) 빠른 시작이어도 다시 풂
+  const nativesList = path.join(nativesDir, '.damoon-natives');
+  const want = plan.natives.map(n => path.basename(n.file)).sort().join('\n');
+  const have = fs.existsSync(nativesList) ? fs.readFileSync(nativesList, 'utf8') : null;
+  if (!quick || have !== want) {
+    extractNatives(plan.natives, nativesDir);
+    fs.writeFileSync(nativesList, want);
+  }
   const assets = await installAssets(version, gameDir, onProgress, quick);
   const loggingArg = await installLogging(version);
   fs.writeFileSync(marker, new Date().toISOString());

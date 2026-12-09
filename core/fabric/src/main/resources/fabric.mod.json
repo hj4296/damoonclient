@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "damoon",
+  "version": "${version}",
+  "name": "Damoon Core",
+  "description": "Damoon Client 내장 기능: 다문 메뉴와 첫 화면, HUD, 1.7 애니메이션, 줌, 자유 시점, 십자선, 모션 블러, 다문 최적화",
+  "authors": ["Damoon"],
+  "license": "MIT",
+  "icon": "assets/damoon/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["net.damoon.core.DamoonCore"]
+  },
+  "mixins": ["damoon.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.14.0",
+    "minecraft": "${mc_dep}",
+    "java": ">=${java}"
+  }
+}

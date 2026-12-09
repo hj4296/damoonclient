@@ -32,11 +32,11 @@ public final class Modules {
                 // 1.8.9: 화면만 바뀜. 1.21: 웅크린 몸이 실제로 더 낮아서 화면을 올리면 조준도 같이 올려야 함 → 서버 판정에 닿으므로 기본은 끔
                 .add(Setting.bool("sneak", "1.7 웅크리기 (부드럽게 앉고 천천히 일어나기)", true).only("1.8.9"))
                 .add(Setting.bool("sneakheight", "1.7 웅크리기 (화면·조준이 조금만 내려감)", false).only("!1.8.9"))
-                .add(Setting.bool("block", "칼 막기 (우클릭)", true).only("!1.8.9"))
-                .add(Setting.bool("blockhit", "블록히트 (막으며 휘두르기)", true))
-                .add(Setting.bool("swing", "공격 쿨다운 모션 없애기", true).only("!1.8.9"))
+                .add(Setting.bool("block", "칼 막기 (우클릭)", true).only("!1.8.9,1.14.*"))
+                .add(Setting.bool("blockhit", "블록히트 (막으며 휘두르기)", true).only("!1.14.*"))
+                .add(Setting.bool("swing", "공격 쿨다운 모션 없애기", true).only("!1.8.9,1.14.*"))
                 .add(Setting.bool("armorred", "맞으면 갑옷도 빨갛게", true))
-                .add(Setting.bool("usingswing", "먹는 중·활 당기는 중에도 휘두르기 보이기", true));
+                .add(Setting.bool("usingswing", "먹는 중·활 당기는 중에도 휘두르기 보이기", true).only("!1.14.*"));
         mod("crosshair", "십자선 꾸미기", "모양·색·크기를 바꾼 나만의 십자선", Category.COMBAT, Icons.CROSSHAIR, false)
                 .add(Setting.choice("shape", "모양", 0, "십자", "점", "원", "십자 + 점", "T자"))
                 .add(Setting.color("color", "색", 0))
@@ -76,6 +76,7 @@ public final class Modules {
                 .add(Setting.bool("third", "3인칭으로 보기", true));
         mod("fullbright", "풀브라이트", "어두운 곳도 대낮처럼 환하게", Category.VISUAL, Icons.SUN, false);
         mod("lowfire", "낮은 불꽃", "불이 붙었을 때 화면을 가리는 불꽃을 낮게", Category.VISUAL, Icons.FLAME, true)
+                .only("!1.14.*")
                 .add(Setting.slider("height", "내리는 정도", 0.05, 0.4, 0.05, 0.2, ""));
         mod("nohurtcam", "흔들림 없애기", "맞을 때 화면이 흔들리지 않게", Category.VISUAL, Icons.CAMERA, false);
         mod("motionblur", "모션 블러", "고개를 돌리거나 움직일 때 화면이 부드럽게 번져 보여요", Category.VISUAL, Icons.WAVE, false)
@@ -83,7 +84,8 @@ public final class Modules {
 
         // ---------- 편의 ----------
         mod("togglesprint", "항상 달리기", "달리기 키를 누르지 않아도 계속 달려요", Category.UTIL, Icons.RUN, false);
-        mod("togglesneak", "토글 웅크리기", "웅크리기 키를 한 번 누르면 계속 웅크려요", Category.UTIL, Icons.SNEAK, false);
+        mod("togglesneak", "토글 웅크리기", "웅크리기 키를 한 번 누르면 계속 웅크려요", Category.UTIL, Icons.SNEAK, false)
+                .only("!1.14.*");
         mod("custommenu", "다문 메인 메뉴", "게임 첫 화면을 다문 클라이언트 화면으로", Category.UTIL, Icons.HOME, true);
 
         // ---------- 최적화 ----------
@@ -146,7 +148,11 @@ public final class Modules {
         boolean not = only.startsWith("!");
         String list = not ? only.substring(1) : only;
         boolean hit = false;
-        for (String s : list.split(",")) if (s.trim().equals(v)) hit = true;
+        for (String s : list.split(",")) {
+            s = s.trim();
+            // "1.14.*" = 1.14 로 시작하는 모든 버전
+            if (s.endsWith(".*") ? v.equals(s.substring(0, s.length() - 2)) || v.startsWith(s.substring(0, s.length() - 1)) : s.equals(v)) hit = true;
+        }
         return not != hit;
     }
 }

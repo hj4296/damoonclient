@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories {
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'damoon-core-fabric'
+
+// versions/<마인크래프트 버전> 폴더마다 하위 프로젝트 하나 (예: ./gradlew :1.20.1:build)
+file('versions').listFiles().findAll { it.isDirectory() && new File(it, 'gradle.properties').exists() }.sort().each { d ->
+    include(d.name)
+    project(":${d.name}").projectDir = d
+}

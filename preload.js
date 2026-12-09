@@ -16,7 +16,6 @@ contextBridge.exposeInMainWorld('damoon', {
     remove: (id) => call('instances:remove', id),
     openFolder: (id, sub) => call('instances:openFolder', id, sub),
     recommendedMemory: (mc) => call('instances:recommendedMemory', mc),
-    oldAnimInfo: (id) => call('instances:oldAnimInfo', id),
   },
   mods: {
     list: (id) => call('mods:list', id),

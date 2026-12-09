@@ -210,29 +210,21 @@ function fillConfig(i) {
   oldAnimHint(i);
   D.instances.recommendedMemory(i.mc).then(r => { $('#mem-hint').textContent = `권장: ${(r / 1024).toFixed(1)} GB (시스템 ${(state.info.totalMemMb / 1024).toFixed(0)} GB)`; });
 }
-// 1.7 애니메이션을 이 인스턴스에서 어떻게 켜는지 안내
-const OLDANIM_MODS = {
-  animations: 'OverflowAnimations', oldcombatmod: 'OldCombatMod', 'sword-blocking': 'Sword Blocking',
-  'bring-blocking-back': 'Bring Blocking Back', swordblock: 'SwordBlock', 'ancient-animations': 'Ancient Animations',
-  'older-animations': 'Older Animations',
-};
+// 1.7 애니메이션은 다문 코어 안에 들어 있음 → 이 인스턴스에서 쓸 수 있는지 안내
 function oldAnimHint(i) {
   const hint = $('#oldanim-hint'), box = $('#config-form').oldAnim;
+  const core = coreFor(i.mc, i.loader);
   hint.classList.remove('off');
-  if (i.loader === 'vanilla') {
-    box.disabled = true;
-    hint.textContent = '바닐라에는 모드를 넣을 수 없어요. Fabric 같은 모드로더를 쓰면 켤 수 있어요.';
-    hint.classList.add('off');
+  box.disabled = !core;
+  if (core) {
+    hint.textContent = '다문 코어에 들어 있는 1.7 애니메이션을 씁니다 (게임 안 오른쪽 Shift 메뉴에서 자세히 설정). 다문 코어를 끄면 같이 꺼져요.';
     return;
   }
-  box.disabled = false;
-  hint.textContent = '이 버전에서 쓸 방법을 확인하는 중…';
-  D.instances.oldAnimInfo(i.id).then(r => {
-    if (state.current !== i.id) return;
-    if (r.method === 'core') hint.textContent = '다문 코어에 들어 있는 1.7 애니메이션을 씁니다 (게임 안 오른쪽 Shift 메뉴에서 자세히 설정).';
-    else if (r.method === 'mod') hint.textContent = `실행할 때 ${OLDANIM_MODS[r.slug] || r.slug} 모드를 자동으로 설치합니다 (화면만 바뀌는 클라이언트 모드).`;
-    else { hint.textContent = `${i.mc} ${LOADER_NAMES[i.loader] || i.loader}용 1.7 애니메이션 모드가 아직 없어요. 다문 코어가 들어가는 버전(Forge 1.8.9, Fabric 1.21.1·1.21.11)에서는 바로 쓸 수 있어요.`; hint.classList.add('off'); }
-  }).catch(() => { if (state.current === i.id) hint.textContent = '인터넷 연결이 없어 확인하지 못했어요. 실행할 때 다시 확인합니다.'; });
+  const other = coreFor(i.mc);
+  hint.textContent = other
+    ? `1.7 애니메이션은 다문 코어에 들어 있어요. ${i.mc}에서는 ${LOADER_NAMES[other.loader]}로 만든 인스턴스에서 쓸 수 있어요.`
+    : `${i.mc}에는 다문 코어가 들어갈 모드 로더가 없어 1.7 애니메이션을 쓸 수 없어요.`;
+  hint.classList.add('off');
 }
 $('#config-form').memoryMb.oninput = (e) => { $('#mem-out').textContent = (e.target.value / 1024).toFixed(1) + ' GB'; };
 $('#config-form').onsubmit = (e) => guard(async () => {
