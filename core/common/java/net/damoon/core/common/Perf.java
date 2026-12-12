@@ -19,6 +19,9 @@ public final class Perf {
     public static volatile int inactiveFps = 15, menuFps = 60;
     private static final boolean BENCH = Boolean.getBoolean("damoon.bench");
     public static volatile int animEvery = 4;
+    /** 나뭇잎 최적화: 다른 나뭇잎에 가려진 나뭇잎 면을 그리지 않음 (청크를 만드는 스레드들이 읽음) */
+    public static volatile boolean leaves;
+    private static boolean leavesApplied;
 
     /** 성능 측정 중 최적화를 끄고 비교할 때 */
     public static volatile boolean benchOff;
@@ -51,6 +54,32 @@ public final class Perf {
         fastRender = !off && Cfg.on("fastrender");
         tick++;
         animEvery = Math.max(1, Cfg.integer("animtex", "every"));
+        // 같은 일을 하는 MoreCulling 모드가 있으면 그쪽에 맡김
+        leaves = !off && Cfg.on("leaves") && !moreCullingMod();
+        if (leaves != leavesApplied) {
+            leavesApplied = leaves;
+            // 이미 만든 청크에는 반영이 안 되므로 다시 만들게 함
+            try {
+                if (Damoon.platform != null) Damoon.platform.reloadChunks();
+            } catch (Throwable ignored) {
+                // 월드가 아직 없으면 할 일 없음
+            }
+        }
+    }
+
+    private static Boolean moreCulling;
+
+    private static boolean moreCullingMod() {
+        if (moreCulling == null) {
+            boolean has = false;
+            try {
+                has = Damoon.platform != null && Damoon.platform.hasMod("moreculling");
+            } catch (Throwable ignored) {
+                // 모르면 없다고 봄
+            }
+            moreCulling = has;
+        }
+        return moreCulling;
     }
 
     private static Boolean entityCulling;
@@ -69,6 +98,10 @@ public final class Perf {
     }
 
     /** 다른 최적화 모드가 대신하고 있어서 꺼 둔 기능이 있는지 (메뉴 안내용) */
+    public static boolean leavesByMod() {
+        return moreCullingMod();
+    }
+
     public static boolean replacedByMod() {
         return entityCullingMod();
     }

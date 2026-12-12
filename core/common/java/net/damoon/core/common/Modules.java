@@ -126,6 +126,7 @@ public final class Modules {
         mod("bgfps", "백그라운드 FPS 제한", "다른 창을 볼 때·메뉴에서는 FPS를 낮춰 컴퓨터를 쉬게 해요", Category.PERF, Icons.MOON, true)
                 .add(Setting.slider("inactive", "다른 창을 볼 때", 5, 60, 5, 15, " FPS"))
                 .add(Setting.slider("menu", "메뉴 화면에서", 30, 240, 10, 60, " FPS"));
+        mod("leaves", "나뭇잎 최적화", "다른 나뭇잎에 가려 안 보이는 나뭇잎 면은 그리지 않아요. 숲에서 FPS가 많이 올라요", Category.PERF, Icons.TREE, true);
         mod("animtex", "움직이는 텍스처 줄이기", "물·용암·불의 움직임 갱신을 줄여요", Category.PERF, Icons.WAVE, true)
                 .only("1.8.9~1.12.2")
                 .add(Setting.slider("every", "갱신 간격", 2, 10, 1, 3, "틱"));

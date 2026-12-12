@@ -39,4 +39,7 @@ public interface Platform {
 
     /** 이 모드(모드 아이디)가 설치되어 있는지 */
     boolean hasMod(String id);
+
+    /** 청크 모양을 다시 만듦 (블록 면을 그리는 방식이 바뀌었을 때). 월드가 없으면 아무것도 안 함 */
+    void reloadChunks();
 }

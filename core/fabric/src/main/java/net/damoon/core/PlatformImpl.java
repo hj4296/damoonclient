@@ -56,6 +56,15 @@ public final class PlatformImpl implements Platform {
 
     @Override public boolean hasMod(String id) { return FabricLoader.getInstance().isModLoaded(id); }
 
+    @Override
+    public void reloadChunks() {
+        Minecraft mc = mc();
+        if (mc == null || mc.levelRenderer == null || mc.level == null) return;
+        mc.execute(() -> {
+            if (mc.levelRenderer != null && mc.level != null) mc.levelRenderer.allChanged();
+        });
+    }
+
     @Override public boolean hasCapes() { return FabricLoader.getInstance().isModLoaded("allcapes"); }
 
     @Override

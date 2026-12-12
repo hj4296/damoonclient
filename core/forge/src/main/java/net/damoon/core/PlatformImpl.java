@@ -75,6 +75,11 @@ public final class PlatformImpl implements Platform {
     }
 
     @Override
+    public void reloadChunks() {
+        if (mc.renderGlobal != null && mc.theWorld != null) mc.renderGlobal.loadRenderers();
+    }
+
+    @Override
     public void applyFpsBoost(boolean on) {
         GameSettings o = mc.gameSettings;
         if (o == null) return;

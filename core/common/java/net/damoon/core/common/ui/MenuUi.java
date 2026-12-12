@@ -305,6 +305,9 @@ public class MenuUi extends Ui {
         if (("occlusion".equals(m.id) || "tickcull".equals(m.id)) && Perf.replacedByMod()) {
             return "EntityCulling 모드가 이 일을 하고 있어서, 겹치지 않게 다문 쪽은 쉬고 있어요";
         }
+        if ("leaves".equals(m.id) && Perf.leavesByMod()) {
+            return "MoreCulling 모드가 이 일을 하고 있어서, 겹치지 않게 다문 쪽은 쉬고 있어요";
+        }
         return m.desc;
     }
 

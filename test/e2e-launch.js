@@ -43,6 +43,8 @@ const progress = p => {
   if (loader === 'fabric' && process.env.E2E_FABRIC_API === '1') await mods.install('fabric-api', { gameDir, mc, loader, onLog: log });
   // 첫 실행 안내 화면(접근성 안내 등)이 시험을 막지 않게 게임 설정을 미리 씀
   if (process.env.E2E_OPTIONS) fs.writeFileSync(path.join(gameDir, 'options.txt'), process.env.E2E_OPTIONS.replace(/\\n/g, '\n'));
+  // 다문 설정을 미리 씀 (예: E2E_DAMOON='on.leaves=false\non.fpsboost=false')
+  if (process.env.E2E_DAMOON) { fs.mkdirSync(path.join(gameDir, 'config'), { recursive: true }); fs.writeFileSync(path.join(gameDir, 'config', 'damoon.properties'), process.env.E2E_DAMOON.replace(/\\n/g, '\n')); }
 
   const version = await versions.resolveVersion(prep.inst.versionId);
   const installed = await installVersion(version, gameDir, progress);
