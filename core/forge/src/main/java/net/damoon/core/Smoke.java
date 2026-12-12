@@ -55,7 +55,9 @@ public final class Smoke {
                 mc.displayGuiScreen(null);
                 String name = "damoon-smoke-" + System.currentTimeMillis();
                 log("create " + name);
-                mc.launchIntegratedServer(name, name, new WorldSettings(0L, WorldSettings.GameType.CREATIVE, false, false, WorldType.FLAT));
+                // 시드를 주면 나무가 있는 보통 월드 (나뭇잎 확인용), 없으면 평평한 월드
+                String seed = System.getProperty("damoon.smoke.seed");
+                mc.launchIntegratedServer(name, name, new WorldSettings(seed == null ? 0L : seed.hashCode(), WorldSettings.GameType.CREATIVE, false, false, seed == null ? WorldType.FLAT : WorldType.DEFAULT));
                 stage = 3; tries = 0;
                 break;
             case 3:
