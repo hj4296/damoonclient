@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "net.damoon.iridium.mixin",
+  "plugin": "net.damoon.iridium.IridiumMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "EntityRenderDispatcherMixin",
@@ -10,7 +11,16 @@
     "ParticleEngineMixin",
     "ParticleEngineAccessor",
     "FramerateLimitTrackerMixin",
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "BenchFrameMixin",
+    "EntityCullableMixin",
+    "BlockEntityCullableMixin",
+    "terrain.MeshDataMixin",
+    "terrain.SectionBuffersMixin",
+    "terrain.SectionCompilerMixin",
+    "terrain.CompiledSectionMeshMixin",
+    "terrain.LevelRendererTerrainMixin",
+    "terrain.GlCommandEncoderMixin"
   ],
   "injectors": {
     "defaultRequire": 1

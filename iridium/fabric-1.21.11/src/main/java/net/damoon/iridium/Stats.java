@@ -18,6 +18,9 @@ public final class Stats {
     public static int lastBlockEntities;
     public static int lastSignTexts;
 
+    /** 가려짐 계산 스레드가 마지막으로 가려졌다고 표시한 수 */
+    public static volatile int occluded;
+
     /** 지금까지 그린 프레임 수 (FPS 측정용) */
     public static long frames;
 

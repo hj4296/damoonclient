@@ -1,3 +1,5 @@
 .gradle/
 build/
 run/
+.bench-*
+iridium-bench-all.txt

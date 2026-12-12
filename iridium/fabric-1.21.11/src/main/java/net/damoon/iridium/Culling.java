@@ -1,5 +1,6 @@
 package net.damoon.iridium;
 
+import net.damoon.iridium.cull.Occlusion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +18,7 @@ public final class Culling {
      * @return true면 이 프레임에서 그리지 않음
      */
     public static boolean shouldCullEntity(Entity entity, double camX, double camY, double camZ) {
+        if (Occlusion.hidden(entity)) return true; // 벽·땅 뒤에 가려짐 (계산 스레드가 표시)
         IridiumConfig cfg = IridiumConfig.INSTANCE;
         if (!cfg.entityCullingActive()) return false;
 

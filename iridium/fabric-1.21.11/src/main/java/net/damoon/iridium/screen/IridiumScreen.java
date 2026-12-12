@@ -27,6 +27,9 @@ public class IridiumScreen extends OptionsSubScreen {
     private StringWidget statsLine;
 
     private OptionInstance<Boolean> master;
+    private OptionInstance<Boolean> faceToggle, regionToggle, occlusionToggle;
+    /** 화면을 열 때의 "지형 묶어 그리기" 값 (닫을 때 바뀌었으면 지형을 다시 만듦) */
+    private final boolean regionAtOpen = IridiumConfig.INSTANCE.regionRenderingActive();
     private OptionInstance<Boolean> entityToggle, playersToggle, blockEntityToggle, signToggle, particleToggle, fpsToggle;
     private OptionInstance<Integer> entitySlider, blockEntitySlider, signSlider, particleSlider, fpsSlider;
 
@@ -46,6 +49,9 @@ public class IridiumScreen extends OptionsSubScreen {
     @Override
     protected void addOptions() {
         master = toggle("iridium.option.enabled", cfg.enabled, v -> cfg.enabled = v);
+        faceToggle = toggle("iridium.option.facecull", cfg.faceCulling, v -> cfg.faceCulling = v);
+        regionToggle = toggle("iridium.option.region", cfg.regionRendering, v -> cfg.regionRendering = v);
+        occlusionToggle = toggle("iridium.option.occlusion", cfg.occlusionCulling, v -> cfg.occlusionCulling = v);
         entityToggle = toggle("iridium.option.entity", cfg.entityCulling, v -> cfg.entityCulling = v);
         entitySlider = slider("iridium.option.entity.distance", "iridium.unit.blocks", 2, 16, 8, cfg.entityDistance, v -> cfg.entityDistance = v);
         playersToggle = toggle("iridium.option.players", cfg.alwaysRenderPlayers, v -> cfg.alwaysRenderPlayers = v);
@@ -59,9 +65,13 @@ public class IridiumScreen extends OptionsSubScreen {
         fpsSlider = slider("iridium.option.fps.value", "iridium.unit.fps", 1, 12, 5, cfg.unfocusedFps, v -> cfg.unfocusedFps = v);
 
         this.list.addBig(master);
+        if (!net.damoon.iridium.IridiumMixinPlugin.TERRAIN_REPLACED) {
+            this.list.addHeader(Component.translatable("iridium.header.terrain"));
+            this.list.addSmall(faceToggle, regionToggle);
+        }
         this.list.addHeader(Component.translatable("iridium.header.entity"));
         this.list.addSmall(entityToggle, entitySlider);
-        this.list.addSmall(playersToggle);
+        this.list.addSmall(playersToggle, occlusionToggle);
         this.list.addHeader(Component.translatable("iridium.header.blockentity"));
         this.list.addSmall(blockEntityToggle, blockEntitySlider);
         this.list.addSmall(signToggle, signSlider);
@@ -87,6 +97,9 @@ public class IridiumScreen extends OptionsSubScreen {
     private void refreshActive() {
         if (this.list == null) return;
         boolean on = cfg.enabled;
+        setActive(faceToggle, on);
+        setActive(regionToggle, on);
+        setActive(occlusionToggle, on && !net.damoon.iridium.cull.Occlusion.YIELD);
         setActive(entityToggle, on);
         setActive(entitySlider, on && cfg.entityCulling);
         setActive(playersToggle, on && cfg.entityCulling);
@@ -149,5 +162,9 @@ public class IridiumScreen extends OptionsSubScreen {
     public void removed() {
         super.removed();
         IridiumConfig.save();
+        // 지형 묶어 그리기를 바꿨으면 지형 조각을 모두 다시 만듦 (정점 위치 기준이 달라짐)
+        if (regionAtOpen != IridiumConfig.INSTANCE.regionRenderingActive() && this.minecraft != null && this.minecraft.levelRenderer != null) {
+            this.minecraft.levelRenderer.allChanged();
+        }
     }
 }

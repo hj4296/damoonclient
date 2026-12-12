@@ -14,5 +14,6 @@ public abstract class GameRendererMixin {
     @Inject(method = "render", at = @At("HEAD"))
     private void iridium$frameStart(DeltaTracker deltaTracker, boolean tick, CallbackInfo ci) {
         Stats.newFrame();
+        net.damoon.iridium.terrain.FaceCulling.newFrame();
     }
 }

@@ -41,7 +41,20 @@ fabricApi {
 
 // 함께 테스트할 다른 모드: -Pextra_mods=<폴더> 를 주면 그 폴더의 jar를 게임 테스트 실행에 추가 (실제 mods 폴더처럼 동작)
 if (project.hasProperty('extra_mods')) {
-    tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+    tasks.matching { it.name == 'runClientGameTest' || it.name == 'runClient' }.configureEach {
         jvmArgs "-Dfabric.addMods=${file(project.property('extra_mods')).absolutePath}"
+    }
+}
+
+// 벤치마크 등에 쓸 JVM 인자: -Pgame_args="-Diridium.bench=vanilla -Diridium.off=true" (runClient, runClientGameTest 둘 다)
+// 게임 인자: -Pclient_args="--quickPlaySingleplayer iridium-bench" (runClient)
+if (project.hasProperty('game_args')) {
+    tasks.matching { it.name == 'runClientGameTest' || it.name == 'runClient' }.configureEach {
+        jvmArgs project.property('game_args').toString().trim().split(/\s+/).toList()
+    }
+}
+if (project.hasProperty('client_args')) {
+    tasks.matching { it.name == 'runClient' }.configureEach {
+        args project.property('client_args').toString().trim().split(/\s+/).toList()
     }
 }

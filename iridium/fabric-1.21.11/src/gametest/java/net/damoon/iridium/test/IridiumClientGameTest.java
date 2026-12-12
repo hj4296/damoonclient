@@ -29,6 +29,8 @@ public class IridiumClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        // 벤치마크 월드 만들기(-Diridium.benchgen=...)나 Iridium을 끈 실행에서는 기능 테스트를 건너뜀
+        if (System.getProperty("iridium.benchgen") != null || Boolean.getBoolean("iridium.off")) return;
         IridiumConfig cfg = IridiumConfig.INSTANCE;
         cfg.unfocusedFpsLimit = false; // 가상 화면은 창 포커스가 없어서 측정이 왜곡되지 않게
 

@@ -3,6 +3,7 @@ package net.damoon.iridium.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.damoon.iridium.IridiumConfig;
+import net.damoon.iridium.cull.Occlusion;
 import net.damoon.iridium.Stats;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -24,6 +25,7 @@ public abstract class BlockEntityRenderDispatcherMixin {
     private boolean iridium$distanceCull(BlockEntityRenderer<BlockEntity, ?> renderer, BlockEntity blockEntity, Vec3 camera,
                                          Operation<Boolean> original) {
         if (!original.call(renderer, blockEntity, camera)) return false;
+        if (!renderer.shouldRenderOffScreen() && Occlusion.hidden(blockEntity)) return false; // 벽·땅 뒤에 가려짐
         IridiumConfig cfg = IridiumConfig.INSTANCE;
         if (!cfg.blockEntityCullingActive() || renderer.shouldRenderOffScreen()
                 || renderer.getViewDistance() > IRIDIUM$VANILLA_VIEW_DISTANCE) {

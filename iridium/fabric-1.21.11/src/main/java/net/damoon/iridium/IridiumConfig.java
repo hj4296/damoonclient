@@ -15,6 +15,15 @@ public final class IridiumConfig {
     /** 전체 켜기/끄기 (끄면 모든 기능이 바닐라처럼 동작) */
     public boolean enabled = true;
 
+    /** 지형: 카메라 반대쪽을 향한 면은 그래픽 카드에 보내지 않기 (화면은 똑같음) */
+    public boolean faceCulling = true;
+
+    /** 지형: 가까운 조각들(8x4x8)을 한 버퍼에 모아 그리기 명령 한 번으로 그리기 (바꾸면 지형을 다시 만듦) */
+    public boolean regionRendering = true;
+
+    /** 벽·땅 뒤에 가려진 몹·아이템·상자 등은 그리지 않기 (따로 도는 스레드가 계산) */
+    public boolean occlusionCulling = true;
+
     /** 먼 엔티티 숨기기 */
     public boolean entityCulling = true;
     public int entityDistance = 64;
@@ -81,6 +90,9 @@ public final class IridiumConfig {
 
     // ---- 믹스인에서 쓰는 빠른 확인용 ----
 
+    public boolean faceCullingActive() { return enabled && faceCulling; }
+    public boolean regionRenderingActive() { return enabled && regionRendering; }
+    public boolean occlusionActive() { return enabled && occlusionCulling; }
     public boolean entityCullingActive() { return enabled && entityCulling; }
     public boolean blockEntityCullingActive() { return enabled && blockEntityCulling; }
     public boolean signTextCullingActive() { return enabled && signTextCulling; }

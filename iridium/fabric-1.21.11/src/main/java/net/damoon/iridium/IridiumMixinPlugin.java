@@ -1,0 +1,41 @@
+package net.damoon.iridium;
+
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * -Diridium.off=true 로 켜면 Iridium의 믹스인을 하나도 적용하지 않음 (바닐라와 똑같이 동작).
+ * 벤치마크에서 같은 실행 환경으로 "Iridium 없음"을 재기 위한 스위치. (벤치마크의 프레임 기록만 예외)
+ */
+public final class IridiumMixinPlugin implements IMixinConfigPlugin {
+    public static final boolean OFF = Boolean.getBoolean("iridium.off");
+    /** Sodium 같은 지형 렌더러 교체 모드 */
+    public static final boolean TERRAIN_REPLACED = Stream.of("sodium", "embeddium", "rubidium", "nvidium", "bobby_sodium")
+            .anyMatch(FabricLoader.getInstance()::isModLoaded);
+    private static final boolean BENCH = System.getProperty("iridium.bench") != null;
+
+    @Override public void onLoad(String mixinPackage) {}
+    @Override public String getRefMapperConfig() { return null; }
+
+    @Override
+    public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        // 벤치마크용 프레임 기록은 -Diridium.bench 일 때만, Iridium을 꺼도 적용
+        if (mixinClassName.endsWith(".BenchFrameMixin")) return BENCH;
+        if (OFF) return false;
+        // 지형 렌더링을 통째로 바꾸는 모드(Sodium 등)가 있으면 지형 쪽은 그 모드에 맡김
+        if (mixinClassName.contains(".terrain.")) return !TERRAIN_REPLACED;
+        return true;
+    }
+
+    @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
+    @Override public List<String> getMixins() { return null; }
+    @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
+    @Override public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
+}

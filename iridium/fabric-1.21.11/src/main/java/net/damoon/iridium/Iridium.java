@@ -1,5 +1,8 @@
 package net.damoon.iridium;
 
+import net.damoon.iridium.bench.Bench;
+import net.damoon.iridium.cull.Occlusion;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.damoon.iridium.screen.IridiumScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -22,7 +25,13 @@ public final class Iridium implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        Bench.init(); // -Diridium.bench 일 때만 (Iridium을 꺼도 동작)
+        if (IridiumMixinPlugin.OFF) {
+            LOG.info("Iridium 꺼짐 (-Diridium.off=true): 아무것도 바꾸지 않습니다");
+            return;
+        }
         IridiumConfig.load();
+        ClientTickEvents.END_CLIENT_TICK.register(Occlusion::tick);
 
         // 설정 화면(ESC → 설정) 왼쪽 위에 Iridium 버튼
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
