@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "iridium-test",
+  "version": "1.0.0",
+  "name": "Iridium 게임 테스트",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "net.damoon.iridium.test.IridiumClientGameTest"
+    ]
+  },
+  "depends": {
+    "iridium": "*"
+  },
+  "mixins": [
+    "iridium-test.mixins.json"
+  ]
+}

@@ -160,6 +160,10 @@ async function prepare(id, { onProgress = () => {}, onLog = () => {}, needJava =
     const patch = await oldanim.ensure(inst, gameDir, { core, onLog: s => onLog(s + '\n') });
     if (Object.keys(patch).length) inst = save({ ...inst, ...patch });
   } catch (e) { onLog(`1.7 애니메이션 준비 실패: ${e.message}\n`); }
+
+  // Iridium (다문 최적화 모드) — 최적화가 켜진 지원 버전이면 자동 설치
+  try { await damooncore.ensureIridium(inst, gameDir, s => onLog(s + '\n')); }
+  catch (e) { onLog(`Iridium 설치 실패: ${e.message}\n`); }
   return { inst, gameDir, java, core };
 }
 

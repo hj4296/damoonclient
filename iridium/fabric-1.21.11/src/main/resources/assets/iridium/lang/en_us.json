@@ -1,0 +1,46 @@
+{
+  "iridium.title": "Iridium Optimization",
+  "iridium.button": "Iridium",
+  "iridium.button.tooltip": "Iridium optimization settings",
+  "iridium.reset": "Reset to Defaults",
+  "iridium.stats": "Hidden last frame: entities %s · block entities %s · sign texts %s  |  particles blocked %s/s",
+  "iridium.stats.nolevel": "Join a world to see what Iridium saves, live",
+  "iridium.stats.off": "Iridium is off (vanilla behaviour)",
+  "iridium.unit.blocks": "%s blocks",
+  "iridium.unit.count": "%s",
+  "iridium.unit.fps": "%s FPS",
+
+  "iridium.option.enabled": "Iridium Optimization",
+  "iridium.option.enabled.tooltip": "Turns every feature below off, so the game behaves exactly like vanilla. Toggle it to compare FPS.",
+
+  "iridium.header.entity": "Entities",
+  "iridium.option.entity": "Hide Distant Entities",
+  "iridium.option.entity.tooltip": "Mobs, animals, items and other entities beyond the distance are not rendered. Big FPS gains near mob farms and crowds. Projectiles, bosses and glowing entities are always rendered.",
+  "iridium.option.entity.distance": "Entity Distance",
+  "iridium.option.entity.distance.tooltip": "Only entities within this distance are rendered. Vanilla renders roughly 60-130 blocks depending on mob size and render distance.",
+  "iridium.option.players": "Always Show Players",
+  "iridium.option.players.tooltip": "Other players are rendered at any distance. Recommended for PvP.",
+
+  "iridium.header.blockentity": "Block Entities",
+  "iridium.option.blockentity": "Hide Distant Block Entities",
+  "iridium.option.blockentity.tooltip": "Chests, signs, banners, heads, beds and so on beyond the distance are not rendered. Things meant to be seen from afar, like beacon beams, are kept.",
+  "iridium.option.blockentity.distance": "Block Entity Distance",
+  "iridium.option.blockentity.distance.tooltip": "Only block entities within this distance are rendered. Vanilla uses 64 blocks.",
+  "iridium.option.sign": "Hide Distant Sign Text",
+  "iridium.option.sign.tooltip": "Distant signs are rendered without their text, which is expensive even when unreadable. Text stays visible through a spyglass.",
+  "iridium.option.sign.distance": "Sign Text Distance",
+  "iridium.option.sign.distance.tooltip": "Only signs within this distance render their text. Vanilla uses 64 blocks.",
+
+  "iridium.header.particles": "Particles",
+  "iridium.option.particles": "Limit Particles",
+  "iridium.option.particles.tooltip": "No new particles are created once the limit is reached, preventing FPS drops from TNT and farms. Item pickup effects are never limited.",
+  "iridium.option.particles.max": "Max Particles",
+  "iridium.option.particles.max.tooltip": "Particles that may exist at once. Vanilla allows 16384 per kind.",
+
+  "iridium.header.fps": "Frame Rate",
+  "iridium.option.fps": "Limit FPS When Unfocused",
+  "iridium.option.fps.tooltip": "Lowers FPS while you look at another window, saving CPU, GPU and battery. Vanilla already drops to 10 FPS when minimized.",
+  "iridium.option.fps.value": "Unfocused FPS",
+  "iridium.option.fps.value.tooltip": "Maximum FPS while the game window is not focused.",
+  "iridium.option.fps.dynamicfps": "Disabled because Dynamic FPS already handles this."
+}

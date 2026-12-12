@@ -277,6 +277,8 @@ t('최적화 프리셋', () => {
   assert.strictEqual(core.capesFile('forge', '1.8.9'), 'allcapes-forge-1.8.9.jar');
   assert.strictEqual(core.capesFile('fabric', '1.21.11'), 'allcapes-fabric-1.21.11.jar');
   assert.strictEqual(core.capesFile('fabric', '26.3'), null);
+  assert.strictEqual(core.iridiumFile('fabric', '1.21.11'), 'iridium-fabric-1.21.11.jar');
+  assert.strictEqual(core.iridiumFile('forge', '1.8.9'), null);
   assert.deepStrictEqual(presetFor('vanilla'), []);
 });
 

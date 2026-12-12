@@ -1,0 +1,47 @@
+plugins {
+    id 'fabric-loom' version '1.14-SNAPSHOT'
+}
+
+version = project.mod_version
+group = 'net.damoon'
+base { archivesName = 'iridium-fabric-1.21.11' }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+// 자동 게임 테스트 (배포 jar에는 들어가지 않음): gradle runClientGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'iridium-test'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+// 함께 테스트할 다른 모드: -Pextra_mods=<폴더> 를 주면 그 폴더의 jar를 게임 테스트 실행에 추가 (실제 mods 폴더처럼 동작)
+if (project.hasProperty('extra_mods')) {
+    tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+        jvmArgs "-Dfabric.addMods=${file(project.property('extra_mods')).absolutePath}"
+    }
+}

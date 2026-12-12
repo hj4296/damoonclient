@@ -2,6 +2,7 @@
 // Damoon Core(게임 안 기능 모드) 자동 설치
 //   메인 메뉴 · 오른쪽 Shift 메뉴 · HUD(FPS/CPS/키스트로크/좌표/핑/갑옷/포션) · 줌 · 풀브라이트 · 항상 달리기
 // 모든 망토(allcapes)도 같이 설치: 공식 망토를 골라 입고, 이 모드를 쓰는 다른 사람에게도 보임
+// Iridium(다문 최적화 모드): "최적화"가 켜진 지원 버전 인스턴스에 설치
 const fs = require('fs');
 const path = require('path');
 const { download } = require('./http');
@@ -56,6 +57,11 @@ function coreFile(loader, mc) {
   return r ? r[3] : null;
 }
 function capesFile(loader, mc) { return CAPES[`${loader}@${mc}`] || null; }
+// Iridium 최적화 모드: "로더@MC버전" → 릴리스 파일 이름
+const IRIDIUM = {
+  'fabric@1.21.11': 'iridium-fabric-1.21.11.jar',
+};
+function iridiumFile(loader, mc) { return IRIDIUM[`${loader}@${mc}`] || null; }
 // 화면용: 지원 범위 목록
 function supportedList() { return RANGES.map(([loader, min, max]) => ({ loader, min, max })); }
 
@@ -130,4 +136,13 @@ async function ensure(inst, gameDir, onLog = () => {}) {
   return core;
 }
 
-module.exports = { ensure, coreFile, capesFile, supportedList, RANGES, CAPES };
+// Iridium은 "최적화" 옵션이 켜진 인스턴스에 설치 (Fabric API 없이도 돌아감)
+async function ensureIridium(inst, gameDir, onLog = () => {}) {
+  const file = iridiumFile(inst.loader, inst.mc);
+  if (!file || !inst.optimize) return false;
+  const dir = path.join(gameDir, 'mods');
+  fs.mkdirSync(dir, { recursive: true });
+  return ensureJar(dir, file, 'Iridium', onLog);
+}
+
+module.exports = { ensure, ensureIridium, coreFile, capesFile, iridiumFile, supportedList, RANGES, CAPES, IRIDIUM };
