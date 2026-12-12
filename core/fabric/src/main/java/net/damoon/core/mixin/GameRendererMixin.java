@@ -78,6 +78,14 @@ public abstract class GameRendererMixin {
         RenderScaler.begin(Minecraft.getInstance());
     }
 
+//#if MC < 1.21.5
+    /** 렌더 해상도 자동 조절: 손을 그리기 직전에 작은 버퍼·그리는 영역이 맞는지 확인 */
+    @Inject(method = "renderItemInHand", at = @At("HEAD"))
+    private void damoon$scaleHand(CallbackInfo ci) {
+        RenderScaler.beforeHand();
+    }
+//#endif
+
     /** 모션 블러: 월드(손 포함)를 다 그린 직후, GUI를 그리기 전 (먼저 렌더 해상도 조절을 끝내 원래 버퍼로 되돌림) */
 //#if MC >= 26.3
     @Inject(method = "render", at = @At(value = "INVOKE",

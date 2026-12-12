@@ -106,6 +106,35 @@ public final class RenderScaler {
         }
     }
 
+//#if MC < 1.21.5
+    private static int handChecks;
+//#endif
+
+    /**
+     * 손을 그리기 직전 (1.21.5 전, 화면 버퍼를 직접 묶는 버전): 월드를 그리는 사이 다른 버퍼나 창 크기의 그리는 영역으로
+     * 바뀌어 있으면 손이 작은 버퍼 밖에 그려져 사라지므로, 작은 버퍼와 그 크기로 다시 맞춤.
+     * 원래 게임도 손을 그리기 바로 앞에서 깊이를 지우므로 같은 일을 한 번 더 함
+     */
+    public static void beforeHand() {
+//#if MC < 1.21.5
+        if (!active) return;
+        try {
+            if (handChecks < 3) {
+                handChecks++;
+                int[] vp = new int[4];
+                GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
+                int fb = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+                Damoon.log("렌더 해상도: 손 그리기 직전 버퍼 " + fb + (fb == scaled.frameBufferId ? "(작은 버퍼)" : "(다른 버퍼)")
+                        + ", 그리는 영역 " + vp[2] + "x" + vp[3] + " (작은 버퍼 " + sw + "x" + sh + ")", null);
+            }
+            scaled.bindWrite(true);
+            GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
+        } catch (Throwable t) {
+            fail(t);
+        }
+//#endif
+    }
+
     /** renderLevel 바로 뒤: 원래 화면 버퍼로 되돌리고 늘려 붙임 */
     public static void end(Minecraft mc) {
         if (!active) return;
