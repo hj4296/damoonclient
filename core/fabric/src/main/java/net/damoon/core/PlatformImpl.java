@@ -61,7 +61,11 @@ public final class PlatformImpl implements Platform {
         Minecraft mc = mc();
         if (mc == null || mc.levelRenderer == null || mc.level == null) return;
         mc.execute(() -> {
+//#if MC >= 26.2
+            if (mc.levelExtractor != null && mc.level != null) mc.levelExtractor.allChanged();
+//#else
             if (mc.levelRenderer != null && mc.level != null) mc.levelRenderer.allChanged();
+//#endif
         });
     }
 
