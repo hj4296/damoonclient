@@ -13,14 +13,21 @@
     "FramerateLimitTrackerMixin",
     "GameRendererMixin",
     "BenchFrameMixin",
+    "BenchSwapMixin",
+    "BenchGroupMixin",
     "EntityCullableMixin",
     "BlockEntityCullableMixin",
+    "GlDeviceShaderMixin",
     "terrain.MeshDataMixin",
     "terrain.SectionBuffersMixin",
     "terrain.SectionCompilerMixin",
     "terrain.CompiledSectionMeshMixin",
     "terrain.LevelRendererTerrainMixin",
-    "terrain.GlCommandEncoderMixin"
+    "terrain.GlCommandEncoderMixin",
+    "terrain.ModelBlockRendererLeafMixin",
+    "terrain.IndigoBlockRenderInfoMixin",
+    "terrain.VisGraphAccessor",
+    "terrain.SectionResultsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

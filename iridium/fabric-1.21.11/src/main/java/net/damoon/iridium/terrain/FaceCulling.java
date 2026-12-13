@@ -31,7 +31,33 @@ public final class FaceCulling {
         if (ry < p[3] + MARGIN) m |= 1 << FaceData.NEG_Y;
         if (rz > p[4] - MARGIN) m |= 1 << FaceData.POS_Z;
         if (rz < p[5] + MARGIN) m |= 1 << FaceData.NEG_Z;
+        // 대각선 면: 카메라의 (sx*x + sz*z) 가 면들의 가장 작은 값보다 크면 앞면이 보일 수 있음. 두 축을 더하므로 여유도 두 배
+        double pp = rx + rz, pm = rx - rz;
+        if (pp > p[FaceData.DIAG_PP - 1] - 2 * MARGIN) m |= 1 << FaceData.DIAG_PP;
+        if (-pp > p[FaceData.DIAG_MM - 1] - 2 * MARGIN) m |= 1 << FaceData.DIAG_MM;
+        if (pm > p[FaceData.DIAG_PM - 1] - 2 * MARGIN) m |= 1 << FaceData.DIAG_PM;
+        if (-pm > p[FaceData.DIAG_MP - 1] - 2 * MARGIN) m |= 1 << FaceData.DIAG_MP;
         return m;
+    }
+
+    /**
+     * 가림 컬링을 묶음 단위로: mask 에서 지금까지 그린 가리개에 완전히 가려진 묶음을 뺌.
+     * @param ox,oy,oz 조각 원점의 카메라 기준 좌표
+     */
+    public static int occlusionMask(FaceData fd, int mask, float ox, float oy, float oz) {
+        if (!OcclusionCuller.active()) return mask;
+        float[] b = fd.bounds;
+        int[] s = fd.start;
+        for (int g = 0; g < FaceData.GROUPS; g++) {
+            if ((mask & (1 << g)) == 0 || s[g] == s[g + 1]) continue;
+            int i = g * 6;
+            // 정점 상자를 조금 넓혀 검사 (부동소수 오차)
+            if (OcclusionCuller.occludedGroup(ox + b[i] - 0.05f, oy + b[i + 1] - 0.05f, oz + b[i + 2] - 0.05f,
+                    ox + b[i + 3] + 0.05f, oy + b[i + 4] + 0.05f, oz + b[i + 5] + 0.05f)) {
+                mask &= ~(1 << g);
+            }
+        }
+        return mask;
     }
 
     /**

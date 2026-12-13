@@ -56,6 +56,15 @@ public abstract class GlCommandEncoderMixin {
         }
         if (consumer instanceof RegionRenderer.RegionDraw rd) {
             if (rd.n == 0) return;
+            if (net.damoon.iridium.bench.OcclusionProbe.active) {
+                // 진단(벤치마크): 연결만 원래 경로로 하고, 범위마다 가림 질의를 붙여 따로 그림
+                original.call(self, pass, rd.base[0], rd.first[0], 0, indexType, pipeline, 1);
+                int mode = GlConst.toGl(pipeline.info().getVertexFormatMode()), type = GlConst.toGl(indexType);
+                for (int i = 0; i < rd.n; i++) {
+                    net.damoon.iridium.bench.OcclusionProbe.draw(mode, rd.count[i], type, (long) rd.first[i] * indexType.bytes, rd.base[i], rd.layer);
+                }
+                return;
+            }
             // 첫 범위는 원래 경로로 (정점 배열·인덱스 버퍼 연결까지 그대로), 나머지는 같은 연결 상태에서 한 번에
             original.call(self, pass, rd.base[0], rd.first[0], rd.count[0], indexType, pipeline, 1);
             int rest = rd.n - 1;

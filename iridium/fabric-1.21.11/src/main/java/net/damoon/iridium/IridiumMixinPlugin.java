@@ -27,11 +27,20 @@ public final class IridiumMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         // 벤치마크용 프레임 기록은 -Diridium.bench 일 때만, Iridium을 꺼도 적용
-        if (mixinClassName.endsWith(".BenchFrameMixin")) return BENCH;
+        if (mixinClassName.endsWith(".BenchFrameMixin") || mixinClassName.endsWith(".BenchSwapMixin") || mixinClassName.endsWith(".BenchGroupMixin")) return BENCH;
         if (OFF) return false;
         // 지형 렌더링을 통째로 바꾸는 모드(Sodium 등)가 있으면 지형 쪽은 그 모드에 맡김
-        if (mixinClassName.contains(".terrain.")) return !TERRAIN_REPLACED;
+        if (mixinClassName.contains(".terrain.")) {
+            if (TERRAIN_REPLACED) return false;
+            // Fabric API 안쪽 클래스: 없으면(이름이 바뀐 버전) 건너뜀
+            if (mixinClassName.endsWith(".IndigoBlockRenderInfoMixin")) return classExists(targetClassName);
+            return true;
+        }
         return true;
+    }
+
+    private static boolean classExists(String name) {
+        return IridiumMixinPlugin.class.getClassLoader().getResource(name.replace('.', '/') + ".class") != null;
     }
 
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}

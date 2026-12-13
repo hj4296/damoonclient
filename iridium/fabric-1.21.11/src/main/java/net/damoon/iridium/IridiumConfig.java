@@ -21,6 +21,11 @@ public final class IridiumConfig {
     /** 지형: 가까운 조각들(8x4x8)을 한 버퍼에 모아 그리기 명령 한 번으로 그리기 (바꾸면 지형을 다시 만듦) */
     public boolean regionRendering = true;
 
+    /** 지형: 잎 두 겹 너머에 숨은 나뭇잎 안쪽 면 건너뛰기 (바꾸면 지형을 다시 만듦) */
+    public boolean leafCulling = true;
+    /** 다른 지형에 완전히 가려진 지형 조각을 그리지 않음 (가림 컬링) */
+    public boolean terrainOcclusion = true;
+
     /** 벽·땅 뒤에 가려진 몹·아이템·상자 등은 그리지 않기 (따로 도는 스레드가 계산) */
     public boolean occlusionCulling = true;
 
@@ -92,6 +97,8 @@ public final class IridiumConfig {
 
     public boolean faceCullingActive() { return enabled && faceCulling; }
     public boolean regionRenderingActive() { return enabled && regionRendering; }
+    public boolean leafCullingActive() { return enabled && leafCulling; }
+    public boolean terrainOcclusionActive() { return enabled && terrainOcclusion; }
     public boolean occlusionActive() { return enabled && occlusionCulling; }
     public boolean entityCullingActive() { return enabled && entityCulling; }
     public boolean blockEntityCullingActive() { return enabled && blockEntityCulling; }

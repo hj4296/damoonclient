@@ -17,18 +17,39 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.damoon.iridium.terrain.OccluderBoxes;
+import net.minecraft.client.renderer.chunk.VisGraph;
+import net.minecraft.client.renderer.chunk.VisibilitySet;
 
 /**
  * 지형 조각을 다 만든 뒤(청크 빌드 스레드), 불투명·컷아웃 층의
  * 1) 면을 방향별로 늘어놓고 (FaceSorter)
  * 2) 정점 위치를 구역 원점 기준으로 바꿈 (RegionRenderer.bake)
+ * 3) 꽉 찬 불투명 덩어리를 가리개 상자로 정리 (OccluderBoxes, 가림 컬링용)
  */
 @Mixin(SectionCompiler.class)
 public abstract class SectionCompilerMixin {
+    /** 빌드 스레드마다 지금 만드는 조각의 가리개 (resolve 직전에 계산 → compile 끝에서 결과에 붙임) */
+    private static final ThreadLocal<int[]> IRIDIUM$OCCLUDERS = new ThreadLocal<>();
+
+    @WrapOperation(method = "compile", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/chunk/VisGraph;resolve()Lnet/minecraft/client/renderer/chunk/VisibilitySet;"))
+    private VisibilitySet iridium$occluders(VisGraph graph, Operation<VisibilitySet> original) {
+        // resolve() 는 빈칸 채우기를 하면서 같은 비트 집합을 덮어쓰므로 그 전에 읽음
+        IRIDIUM$OCCLUDERS.set(IridiumConfig.INSTANCE.terrainOcclusionActive()
+                ? OccluderBoxes.compute(((VisGraphAccessor) graph).iridium$bitSet().toLongArray()) : OccluderBoxes.NONE);
+        return original.call(graph);
+    }
+
     @Inject(method = "compile", at = @At("RETURN"))
     private void iridium$sortFaces(SectionPos sectionPos, RenderSectionRegion region, VertexSorting sorting, SectionBufferBuilderPack pack,
                                    CallbackInfoReturnable<SectionCompiler.Results> cir) {
         SectionCompiler.Results results = cir.getReturnValue();
+        int[] occ = IRIDIUM$OCCLUDERS.get();
+        IRIDIUM$OCCLUDERS.remove();
+        ((net.damoon.iridium.terrain.OccluderHolder) (Object) results).iridium$setOccluders(occ == null ? OccluderBoxes.NONE : occ);
         boolean bake = IridiumConfig.INSTANCE.regionRenderingActive();
         prepare(results.renderedLayers.get(ChunkSectionLayer.SOLID), sectionPos, bake);
         prepare(results.renderedLayers.get(ChunkSectionLayer.CUTOUT), sectionPos, bake);

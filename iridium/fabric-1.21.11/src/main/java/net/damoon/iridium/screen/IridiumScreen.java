@@ -27,7 +27,10 @@ public class IridiumScreen extends OptionsSubScreen {
     private StringWidget statsLine;
 
     private OptionInstance<Boolean> master;
-    private OptionInstance<Boolean> faceToggle, regionToggle, occlusionToggle;
+    private OptionInstance<Boolean> faceToggle, regionToggle, leafToggle, terrainOccToggle, occlusionToggle;
+    private final boolean leafAtOpen = IridiumConfig.INSTANCE.leafCullingActive();
+    /** 가림 컬링을 새로 켜면 가리개 상자를 만들려고 지형을 다시 만듦 */
+    private final boolean terrainOccAtOpen = IridiumConfig.INSTANCE.terrainOcclusionActive();
     /** 화면을 열 때의 "지형 묶어 그리기" 값 (닫을 때 바뀌었으면 지형을 다시 만듦) */
     private final boolean regionAtOpen = IridiumConfig.INSTANCE.regionRenderingActive();
     private OptionInstance<Boolean> entityToggle, playersToggle, blockEntityToggle, signToggle, particleToggle, fpsToggle;
@@ -51,6 +54,8 @@ public class IridiumScreen extends OptionsSubScreen {
         master = toggle("iridium.option.enabled", cfg.enabled, v -> cfg.enabled = v);
         faceToggle = toggle("iridium.option.facecull", cfg.faceCulling, v -> cfg.faceCulling = v);
         regionToggle = toggle("iridium.option.region", cfg.regionRendering, v -> cfg.regionRendering = v);
+        leafToggle = toggle("iridium.option.leaves", cfg.leafCulling, v -> cfg.leafCulling = v);
+        terrainOccToggle = toggle("iridium.option.terrainocc", cfg.terrainOcclusion, v -> cfg.terrainOcclusion = v);
         occlusionToggle = toggle("iridium.option.occlusion", cfg.occlusionCulling, v -> cfg.occlusionCulling = v);
         entityToggle = toggle("iridium.option.entity", cfg.entityCulling, v -> cfg.entityCulling = v);
         entitySlider = slider("iridium.option.entity.distance", "iridium.unit.blocks", 2, 16, 8, cfg.entityDistance, v -> cfg.entityDistance = v);
@@ -68,6 +73,7 @@ public class IridiumScreen extends OptionsSubScreen {
         if (!net.damoon.iridium.IridiumMixinPlugin.TERRAIN_REPLACED) {
             this.list.addHeader(Component.translatable("iridium.header.terrain"));
             this.list.addSmall(faceToggle, regionToggle);
+            this.list.addSmall(leafToggle, terrainOccToggle);
         }
         this.list.addHeader(Component.translatable("iridium.header.entity"));
         this.list.addSmall(entityToggle, entitySlider);
@@ -99,6 +105,8 @@ public class IridiumScreen extends OptionsSubScreen {
         boolean on = cfg.enabled;
         setActive(faceToggle, on);
         setActive(regionToggle, on);
+        setActive(leafToggle, on);
+        setActive(terrainOccToggle, on);
         setActive(occlusionToggle, on && !net.damoon.iridium.cull.Occlusion.YIELD);
         setActive(entityToggle, on);
         setActive(entitySlider, on && cfg.entityCulling);
@@ -163,7 +171,9 @@ public class IridiumScreen extends OptionsSubScreen {
         super.removed();
         IridiumConfig.save();
         // 지형 묶어 그리기를 바꿨으면 지형 조각을 모두 다시 만듦 (정점 위치 기준이 달라짐)
-        if (regionAtOpen != IridiumConfig.INSTANCE.regionRenderingActive() && this.minecraft != null && this.minecraft.levelRenderer != null) {
+        boolean rebuild = regionAtOpen != IridiumConfig.INSTANCE.regionRenderingActive() || leafAtOpen != IridiumConfig.INSTANCE.leafCullingActive()
+                || (!terrainOccAtOpen && IridiumConfig.INSTANCE.terrainOcclusionActive());
+        if (rebuild && this.minecraft != null && this.minecraft.levelRenderer != null) {
             this.minecraft.levelRenderer.allChanged();
         }
     }

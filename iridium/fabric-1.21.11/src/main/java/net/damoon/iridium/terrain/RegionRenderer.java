@@ -40,6 +40,13 @@ public final class RegionRenderer {
     /** 통계 (설정 화면) */
     public static int STATS_RESIZES, lastRegionDraws, lastSectionsBatched;
     private static int regionDraws, sectionsBatched;
+    /** 구역으로 묶지 않고 바닐라처럼 조각마다 그린 것 (층별 그리기 수 / 사각형 수) */
+    public static final int[] vanillaDraws = new int[4], vanillaQuads = new int[4], lastVanillaDraws = new int[4], lastVanillaQuads = new int[4];
+
+    public static void countVanilla(ChunkSectionLayer layer, int quads) {
+        vanillaDraws[layer.ordinal()]++;
+        vanillaQuads[layer.ordinal()] += quads;
+    }
 
     public static int layerIndex(ChunkSectionLayer layer) {
         return layer == ChunkSectionLayer.SOLID ? 0 : layer == ChunkSectionLayer.CUTOUT ? 1 : -1;
@@ -134,11 +141,12 @@ public final class RegionRenderer {
     /** 서서히 나타나는 중인 조각 (투명도가 조각마다 달라 따로 그림) */
     private static final List<Fading> fading = new ArrayList<>();
     private static int frameMaxIndex;
-    private static final int[] tmpFirst = new int[4], tmpCount = new int[4];
+    private static final int[] tmpFirst = new int[8], tmpCount = new int[8];
 
     private record Fading(int layer, RegionArena arena, Batch batch, float visibility) {}
 
     public static void beginFrame() {
+        if (net.damoon.iridium.bench.Bench.active()) net.damoon.iridium.bench.OcclusionProbe.beginFrame();
         frame++;
         touched[0].clear();
         touched[1].clear();
@@ -147,6 +155,10 @@ public final class RegionRenderer {
         lastRegionDraws = regionDraws;
         lastSectionsBatched = sectionsBatched;
         regionDraws = sectionsBatched = 0;
+        System.arraycopy(vanillaDraws, 0, lastVanillaDraws, 0, 4);
+        System.arraycopy(vanillaQuads, 0, lastVanillaQuads, 0, 4);
+        java.util.Arrays.fill(vanillaDraws, 0);
+        java.util.Arrays.fill(vanillaQuads, 0);
         drainFrees();
     }
 
@@ -178,6 +190,7 @@ public final class RegionRenderer {
         FaceData fd = ((FaceHolder) (Object) buffers).iridium$faces();
         if (fd != null && net.damoon.iridium.IridiumConfig.INSTANCE.faceCullingActive() && fd.start[FaceData.GROUPS] * 6 == indexCount) {
             int mask = FaceCulling.visibleMask(fd, rx, ry, rz);
+            mask = FaceCulling.occlusionMask(fd, mask, (float) -rx, (float) -ry, (float) -rz);
             int n = FaceCulling.ranges(fd, mask, tmpFirst, tmpCount);
             for (int i = 0; i < n; i++) batch.add(tmpFirst[i], tmpCount[i], baseVertex);
         } else {
@@ -208,14 +221,14 @@ public final class RegionRenderer {
                 GpuBufferSlice ubo = ubos[k++];
                 Batch b = a.batch;
                 if (b.n == 0 || a.buffer() == null) continue;
-                list.add(new RenderPass.Draw<>(0, a.buffer(), null, null, b.first[0], b.count[0], new RegionDraw(ubo, copy(b))));
+                list.add(new RenderPass.Draw<>(0, a.buffer(), null, null, b.first[0], b.count[0], new RegionDraw(ubo, copy(b), li)));
                 regionDraws++;
             }
         }
         for (Fading f : fading) {
             GpuBufferSlice ubo = ubos[k++];
             if (f.batch.n == 0 || f.arena.buffer() == null) continue;
-            vanilla.drawsPerLayer().get(LAYERS[f.layer]).add(new RenderPass.Draw<>(0, f.arena.buffer(), null, null, f.batch.first[0], f.batch.count[0], new RegionDraw(ubo, f.batch)));
+            vanilla.drawsPerLayer().get(LAYERS[f.layer]).add(new RenderPass.Draw<>(0, f.arena.buffer(), null, null, f.batch.first[0], f.batch.count[0], new RegionDraw(ubo, f.batch, f.layer)));
             regionDraws++;
         }
         int maxIndex = Math.max(vanilla.maxIndicesRequired(), frameMaxIndex);
@@ -240,9 +253,12 @@ public final class RegionRenderer {
         private final GpuBufferSlice ubo;
         public final int n;
         public final int[] first, count, base;
+        /** 0 불투명, 1 컷아웃 */
+        public final int layer;
 
-        RegionDraw(GpuBufferSlice ubo, Batch b) {
+        RegionDraw(GpuBufferSlice ubo, Batch b, int layer) {
             this.ubo = ubo;
+            this.layer = layer;
             this.n = b.n;
             this.first = b.first;
             this.count = b.count;

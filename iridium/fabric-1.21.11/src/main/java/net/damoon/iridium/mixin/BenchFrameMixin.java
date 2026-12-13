@@ -15,4 +15,14 @@ public abstract class BenchFrameMixin {
     private void iridium$benchFrame(DeltaTracker deltaTracker, boolean tick, CallbackInfo ci) {
         Bench.frame();
     }
+
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void iridium$benchLevelStart(DeltaTracker deltaTracker, CallbackInfo ci) {
+        Bench.timeStart(Bench.T_LEVEL);
+    }
+
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    private void iridium$benchLevelEnd(DeltaTracker deltaTracker, CallbackInfo ci) {
+        Bench.timeEnd(Bench.T_LEVEL);
+    }
 }

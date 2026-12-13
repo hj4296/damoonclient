@@ -30,7 +30,24 @@ import java.util.function.Supplier;
  *  - 구역 기준으로 바꿔 둔(bake) 불투명·컷아웃 층은 조각마다 GL 버퍼를 만들지 않고 구역 버퍼에 자리를 받아 씀
  */
 @Mixin(CompiledSectionMesh.class)
-public abstract class CompiledSectionMeshMixin {
+public abstract class CompiledSectionMeshMixin implements net.damoon.iridium.terrain.OccluderHolder {
+    @org.spongepowered.asm.mixin.Unique private int[] iridium$occluders = net.damoon.iridium.terrain.OccluderBoxes.NONE;
+
+    @Override
+    public int[] iridium$occluders() {
+        return iridium$occluders;
+    }
+
+    @Override
+    public void iridium$setOccluders(int[] boxes) {
+        iridium$occluders = boxes;
+    }
+
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void iridium$takeOccluders(net.minecraft.client.renderer.chunk.TranslucencyPointOfView pov, net.minecraft.client.renderer.chunk.SectionCompiler.Results results, CallbackInfo ci) {
+        iridium$occluders = ((net.damoon.iridium.terrain.OccluderHolder) (Object) results).iridium$occluders();
+    }
+
     @Shadow
     public abstract SectionBuffers getBuffers(ChunkSectionLayer layer);
 
