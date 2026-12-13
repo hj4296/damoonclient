@@ -1,0 +1,167 @@
+[07:36:07] [main/INFO]: Loading Minecraft 1.20.1 with Fabric Loader 0.20.1
+[07:36:07] [main/INFO]: Fabric is preparing JARs on first launch, this may take a few seconds...
+[07:36:07] [main/INFO]: Loading 5 mods:
+	- damoon 1.3.0
+	- fabricloader 0.20.1
+	   \-- mixinextras 0.5.5
+	- java 17
+	- minecraft 1.20.1
+[07:36:07] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/home/runner/work/damoonclient/damoonclient/e2e-home/libraries/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[07:36:09] [main/INFO]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[07:36:12] [Datafixer Bootstrap/INFO]: 188 Datafixer optimizations took 190 milliseconds
+[07:36:13] [Render thread/INFO]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[07:36:13] [Render thread/ERROR]: Failed to verify authentication
+com.mojang.authlib.exceptions.InvalidCredentialsException: Status: 401
+	at com.mojang.authlib.exceptions.MinecraftClientHttpException.toAuthenticationException(MinecraftClientHttpException.java:56) ~[authlib-4.0.43.jar:?]
+	at com.mojang.authlib.yggdrasil.YggdrasilUserApiService.fetchProperties(YggdrasilUserApiService.java:156) ~[authlib-4.0.43.jar:?]
+	at com.mojang.authlib.yggdrasil.YggdrasilUserApiService.<init>(YggdrasilUserApiService.java:55) ~[authlib-4.0.43.jar:?]
+	at com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService.createUserApiService(YggdrasilAuthenticationService.java:124) ~[authlib-4.0.43.jar:?]
+	at net.minecraft.class_310.method_31382(class_310.java:733) ~[client-intermediary.jar:?]
+	at net.minecraft.class_310.<init>(class_310.java:442) ~[client-intermediary.jar:?]
+	at net.minecraft.client.main.Main.main(Main.java:211) ~[fabric-loader-0.20.1-1.20.1.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517) ~[fabric-loader-0.20.1.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72) ~[fabric-loader-0.20.1.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) ~[fabric-loader-0.20.1.jar:?]
+Caused by: com.mojang.authlib.exceptions.MinecraftClientHttpException: Status: 401
+	at com.mojang.authlib.minecraft.client.MinecraftClient.readInputStream(MinecraftClient.java:85) ~[authlib-4.0.43.jar:?]
+	at com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:48) ~[authlib-4.0.43.jar:?]
+	at com.mojang.authlib.yggdrasil.YggdrasilUserApiService.fetchProperties(YggdrasilUserApiService.java:129) ~[authlib-4.0.43.jar:?]
+	... 8 more
+[07:36:13] [Render thread/INFO]: Setting user: DamoonCI
+[07:36:13] [Render thread/INFO]: 다문 코어 1.3.0 준비 (1.20.1, 모드 36개)
+[07:36:14] [Render thread/INFO]: Backend library: LWJGL version 3.3.1 SNAPSHOT
+[07:36:16] [Worker-Main-1/ERROR]: Failed to retrieve profile key pair
+java.io.IOException: Could not retrieve profile key pair
+	at net.minecraft.class_7434.method_43605(class_7434.java:139) ~[client-intermediary.jar:?]
+	at net.minecraft.class_7434.method_44291(class_7434.java:79) ~[client-intermediary.jar:?]
+	at java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768) ~[?:?]
+	at java.util.concurrent.CompletableFuture$AsyncSupply.exec(CompletableFuture.java:1760) ~[?:?]
+	at java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:373) ~[?:?]
+	at java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1182) ~[?:?]
+	at java.util.concurrent.ForkJoinPool.scan(ForkJoinPool.java:1655) ~[?:?]
+	at java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1622) ~[?:?]
+	at java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:165) ~[?:?]
+[07:36:16] [Render thread/INFO]: Reloading ResourceManager: vanilla
+[07:36:16] [Worker-Main-3/INFO]: Found unifont_all_no_pua-15.0.06.hex, loading
+[07:36:16] [Realms Notification Availability checker #1/INFO]: Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: 0
+[07:36:18] [Render thread/WARN]: Missing sound for event: minecraft:item.goat_horn.play
+[07:36:18] [Render thread/WARN]: Missing sound for event: minecraft:entity.goat.screaming.horn_break
+[07:36:19] [Render thread/ERROR]: Error starting SoundSystem. Turning off sounds & music
+java.lang.IllegalStateException: Failed to open OpenAL device
+	at net.minecraft.class_4225.method_38501(class_4225.java:283) ~[client-intermediary.jar:?]
+	at net.minecraft.class_4225.method_19661(class_4225.java:153) ~[client-intermediary.jar:?]
+	at net.minecraft.class_1140.method_4846(class_1140.java:116) ~[client-intermediary.jar:?]
+	at net.minecraft.class_1140.method_4837(class_1140.java:106) ~[client-intermediary.jar:?]
+	at net.minecraft.class_1144.method_18182(class_1144.java:125) ~[client-intermediary.jar:?]
+	at net.minecraft.class_1144.method_18788(class_1144.java:40) ~[client-intermediary.jar:?]
+	at net.minecraft.class_4080.method_18790(class_4080.java:13) ~[client-intermediary.jar:?]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:718) ~[?:?]
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:482) ~[?:?]
+	at net.minecraft.class_4014.method_18365(class_4014.java:69) ~[client-intermediary.jar:?]
+	at net.minecraft.class_1255.method_18859(class_1255.java:156) ~[client-intermediary.jar:?]
+	at net.minecraft.class_4093.method_18859(class_4093.java:23) ~[client-intermediary.jar:?]
+	at net.minecraft.class_1255.method_16075(class_1255.java:130) ~[client-intermediary.jar:?]
+	at net.minecraft.class_1255.method_5383(class_1255.java:115) ~[client-intermediary.jar:?]
+	at net.minecraft.class_310.method_1523(class_310.java:1175) ~[client-intermediary.jar:?]
+	at net.minecraft.class_310.method_1514(class_310.java:802) ~[client-intermediary.jar:?]
+	at net.minecraft.client.main.Main.main(Main.java:250) ~[fabric-loader-0.20.1-1.20.1.jar:?]
+	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517) ~[fabric-loader-0.20.1.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72) ~[fabric-loader-0.20.1.jar:?]
+	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23) ~[fabric-loader-0.20.1.jar:?]
+[07:36:19] [Render thread/INFO]: Created: 1024x512x4 minecraft:textures/atlas/blocks.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/signs.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/banner_patterns.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 512x512x4 minecraft:textures/atlas/shield_patterns.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 1024x1024x4 minecraft:textures/atlas/armor_trims.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 256x256x4 minecraft:textures/atlas/chest.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 128x64x4 minecraft:textures/atlas/decorated_pot.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/beds.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 512x256x4 minecraft:textures/atlas/shulker_boxes.png-atlas
+[07:36:19] [Render thread/WARN]: Shader rendertype_entity_translucent_emissive could not find sampler named Sampler2 in the specified shader program.
+[07:36:19] [Render thread/INFO]: Created: 256x256x0 minecraft:textures/atlas/particles.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 256x256x0 minecraft:textures/atlas/paintings.png-atlas
+[07:36:19] [Render thread/INFO]: Created: 128x128x0 minecraft:textures/atlas/mob_effects.png-atlas
+[07:36:21] [Render thread/INFO]: DAMOON-SMOKE title DamoonScreen
+[07:36:24] [Render thread/INFO]: DAMOON-SMOKE menu
+[07:36:28] [Render thread/INFO]: Loaded 7 recipes
+[07:36:28] [Render thread/INFO]: Loaded 1271 advancements
+[07:36:30] [Render thread/INFO]: DAMOON-SMOKE press class_525
+[07:36:30] [Server thread/INFO]: Starting integrated minecraft server version 1.20.1
+[07:36:30] [Server thread/INFO]: Generating keypair
+[07:36:36] [Server thread/INFO]: Preparing start region for dimension minecraft:overworld
+[07:36:37] [Render thread/INFO]: 스폰 영역 준비 중: 0%
+[07:36:37] [Render thread/INFO]: 스폰 영역 준비 중: 0%
+[07:36:38] [Render thread/INFO]: 스폰 영역 준비 중: 0%
+[07:36:38] [Render thread/INFO]: 스폰 영역 준비 중: 0%
+[07:36:38] [Render thread/INFO]: 스폰 영역 준비 중: 0%
+[07:36:39] [Render thread/INFO]: 스폰 영역 준비 중: 1%
+[07:36:39] [Render thread/INFO]: 스폰 영역 준비 중: 1%
+[07:36:40] [Render thread/INFO]: 스폰 영역 준비 중: 2%
+[07:36:41] [Render thread/INFO]: 스폰 영역 준비 중: 2%
+[07:36:41] [Render thread/INFO]: 스폰 영역 준비 중: 2%
+[07:36:41] [Render thread/INFO]: 스폰 영역 준비 중: 3%
+[07:36:42] [Render thread/INFO]: 스폰 영역 준비 중: 5%
+[07:36:42] [Render thread/INFO]: 스폰 영역 준비 중: 5%
+[07:36:43] [Render thread/INFO]: 스폰 영역 준비 중: 6%
+[07:36:43] [Render thread/INFO]: 스폰 영역 준비 중: 9%
+[07:36:44] [Render thread/INFO]: 스폰 영역 준비 중: 10%
+[07:36:44] [Render thread/INFO]: 스폰 영역 준비 중: 10%
+[07:36:45] [Render thread/INFO]: 스폰 영역 준비 중: 13%
+[07:36:45] [Render thread/INFO]: 스폰 영역 준비 중: 15%
+[07:36:46] [Render thread/INFO]: 스폰 영역 준비 중: 16%
+[07:36:46] [Render thread/INFO]: 스폰 영역 준비 중: 17%
+[07:36:47] [Render thread/INFO]: 스폰 영역 준비 중: 20%
+[07:36:47] [Render thread/INFO]: 스폰 영역 준비 중: 23%
+[07:36:48] [Render thread/INFO]: 스폰 영역 준비 중: 24%
+[07:36:48] [Render thread/INFO]: 스폰 영역 준비 중: 27%
+[07:36:49] [Render thread/INFO]: 스폰 영역 준비 중: 29%
+[07:36:50] [Render thread/INFO]: 스폰 영역 준비 중: 29%
+[07:36:50] [Render thread/INFO]: 스폰 영역 준비 중: 29%
+[07:36:50] [Render thread/INFO]: 스폰 영역 준비 중: 31%
+[07:36:51] [Render thread/INFO]: 스폰 영역 준비 중: 32%
+[07:36:51] [Render thread/INFO]: 스폰 영역 준비 중: 34%
+[07:36:52] [Render thread/INFO]: 스폰 영역 준비 중: 36%
+[07:36:52] [Render thread/INFO]: 스폰 영역 준비 중: 39%
+[07:36:53] [Render thread/INFO]: 스폰 영역 준비 중: 41%
+[07:36:53] [Render thread/INFO]: 스폰 영역 준비 중: 43%
+[07:36:54] [Render thread/INFO]: 스폰 영역 준비 중: 45%
+[07:36:54] [Render thread/INFO]: 스폰 영역 준비 중: 47%
+[07:36:55] [Render thread/INFO]: 스폰 영역 준비 중: 49%
+[07:36:55] [Render thread/INFO]: 스폰 영역 준비 중: 52%
+[07:36:56] [Render thread/INFO]: 스폰 영역 준비 중: 55%
+[07:36:56] [Render thread/INFO]: 스폰 영역 준비 중: 55%
+[07:36:57] [Render thread/INFO]: 스폰 영역 준비 중: 58%
+[07:36:57] [Render thread/INFO]: 스폰 영역 준비 중: 60%
+[07:36:58] [Render thread/INFO]: 스폰 영역 준비 중: 63%
+[07:36:58] [Render thread/INFO]: 스폰 영역 준비 중: 65%
+[07:36:59] [Render thread/INFO]: 스폰 영역 준비 중: 68%
+[07:36:59] [Render thread/INFO]: 스폰 영역 준비 중: 69%
+[07:37:00] [Render thread/INFO]: 스폰 영역 준비 중: 72%
+[07:37:00] [Render thread/INFO]: 스폰 영역 준비 중: 74%
+[07:37:01] [Render thread/INFO]: 스폰 영역 준비 중: 77%
+[07:37:01] [Render thread/INFO]: 스폰 영역 준비 중: 81%
+[07:37:02] [Render thread/INFO]: 스폰 영역 준비 중: 83%
+[07:37:02] [Render thread/INFO]: 스폰 영역 준비 중: 85%
+[07:37:03] [Render thread/INFO]: 스폰 영역 준비 중: 87%
+[07:37:03] [Render thread/INFO]: 스폰 영역 준비 중: 89%
+[07:37:04] [Render thread/INFO]: 스폰 영역 준비 중: 92%
+[07:37:04] [Render thread/INFO]: 스폰 영역 준비 중: 94%
+[07:37:05] [Render thread/INFO]: 스폰 영역 준비 중: 97%
+[07:37:05] [Render thread/INFO]: Time elapsed: 28989 ms
+[07:37:06] [Server thread/INFO]: Changing view distance to 12, from 10
+[07:37:06] [Server thread/INFO]: Changing simulation distance to 12, from 0
+[07:37:06] [Server thread/INFO]: DamoonCI[local:E:b3c640ed] logged in with entity id 239 at (-8.5, 74.0, -5.5)
+[07:37:06] [Server thread/INFO]: DamoonCI이(가) 게임에 참여했습니다
+[07:37:07] [Render thread/INFO]: Loaded 2 advancements
+[07:37:08] [Render thread/INFO]: DAMOON-SMOKE joined
+[07:37:22] [Render thread/INFO]: DAMOON-SMOKE world hud=138
+[07:37:25] [Render thread/INFO]: DAMOON-SMOKE ingame-menu
+[07:37:28] [Render thread/INFO]: DAMOON-SMOKE done mc=1.20.1 hud=180 camera=424 world=0 entity=28318 ticks=701
+[07:37:28] [Render thread/INFO]: Stopping!
+[07:37:29] [Server thread/INFO]: DamoonCI lost connection: 연결 끊김
+[07:37:29] [Server thread/INFO]: DamoonCI이(가) 게임을 떠났습니다
+[07:37:29] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[07:37:29] [Server thread/INFO]: Stopping server
+[07:37:29] [Server thread/INFO]: Saving players
+[07:37:29] [Server thread/INFO]: Saving worlds
+[07:37:32] [Server thread/INFO]: Saving chunks for level 'ServerLevel[새로운 세계]'/minecraft:overworld
