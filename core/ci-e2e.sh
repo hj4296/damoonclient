@@ -8,6 +8,7 @@ export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 __GLX_VENDOR_LIBRARY_NAME=mesa MESA_G
 
 # xrandr: 1.8.9~1.12.2(LWJGL 2)는 이 도구로 화면 크기를 읽어서, 없으면 창을 못 만듦
 # EGL: 26.3 이상은 아래처럼 EGL 로 창을 띄움
+sudo apt-get update -qq > /dev/null
 sudo apt-get install -y -qq xvfb ffmpeg x11-xserver-utils libegl1 libegl-mesa0 libgl1-mesa-dri > /dev/null
 Xvfb :99 -screen 0 1280x720x24 +extension GLX +extension RANDR +render -noreset &
 sleep 2
