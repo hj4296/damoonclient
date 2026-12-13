@@ -1,0 +1,165 @@
+[07:35:57] [main/INFO] [LaunchWrapper]: Loading tweak class name net.minecraftforge.fml.common.launcher.FMLTweaker
+[07:35:57] [main/INFO] [LaunchWrapper]: Using primary tweak class name net.minecraftforge.fml.common.launcher.FMLTweaker
+[07:35:57] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLTweaker
+[07:35:57] [main/INFO] [FML]: Forge Mod Loader version 14.23.5.2859 for Minecraft 1.12.2 loading
+[07:35:57] [main/INFO] [FML]: Java is Java HotSpot(TM) 64-Bit Server VM, version 1.8.0_202, running on Linux:amd64:7.0.0-1020-azure, installed at /home/runner/work/damoonclient/damoonclient/e2e-home/runtime/jre-legacy/linux
+[07:35:57] [main/INFO] [FML]: Searching /home/runner/work/damoonclient/damoonclient/e2e-home/instances/e2e-forge-1.12.2/mods for mods
+[07:35:57] [main/INFO] [FML]: Loading tweaker org.spongepowered.asm.launch.MixinTweaker from damoon-core-forge-1.12.2.jar
+[07:35:57] [main/INFO] [LaunchWrapper]: Loading tweak class name net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[07:35:57] [main/INFO] [LaunchWrapper]: Loading tweak class name org.spongepowered.asm.launch.MixinTweaker
+[07:35:57] [main/INFO] [mixin]: SpongePowered MIXIN Subsystem Version=0.7.11 Source=file:/home/runner/work/damoonclient/damoonclient/e2e-home/instances/e2e-forge-1.12.2/mods/damoon-core-forge-1.12.2.jar Service=LaunchWrapper Env=CLIENT
+[07:35:57] [main/INFO] [LaunchWrapper]: Loading tweak class name net.minecraftforge.fml.common.launcher.FMLDeobfTweaker
+[07:35:57] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[07:35:57] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLInjectionAndSortingTweaker
+[07:35:57] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.relauncher.CoreModManager$FMLPluginWrapper
+[07:35:59] [main/INFO] [FML]: Found valid fingerprint for Minecraft Forge. Certificate fingerprint e3c3d50c7c986df74c645c0ac54639741c90a557
+[07:35:59] [main/INFO] [FML]: Found valid fingerprint for Minecraft. Certificate fingerprint cd99959656f753dc28d863b46769f7f8fbaefcfc
+[07:35:59] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.relauncher.CoreModManager$FMLPluginWrapper
+[07:35:59] [main/INFO] [LaunchWrapper]: Calling tweak class org.spongepowered.asm.launch.MixinTweaker
+[07:35:59] [main/INFO] [mixin]: Compatibility level set to JAVA_8
+[07:35:59] [main/INFO] [mixin]: Initialised Mixin FML Remapper Adapter with net.minecraftforge.fml.common.asm.transformers.deobf.FMLDeobfuscatingRemapper@2ff95fc6
+[07:35:59] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.FMLDeobfTweaker
+[07:35:59] [main/INFO] [LaunchWrapper]: Loading tweak class name net.minecraftforge.fml.common.launcher.TerminalTweaker
+[07:35:59] [main/INFO] [LaunchWrapper]: Loading tweak class name org.spongepowered.asm.mixin.EnvironmentStateTweaker
+[07:35:59] [main/INFO] [LaunchWrapper]: Calling tweak class net.minecraftforge.fml.common.launcher.TerminalTweaker
+[07:35:59] [main/INFO] [LaunchWrapper]: Calling tweak class org.spongepowered.asm.mixin.EnvironmentStateTweaker
+[07:36:00] [main/INFO] [LaunchWrapper]: Launching wrapped minecraft {net.minecraft.client.main.Main}
+[07:36:01] [Client thread/INFO] [net.minecraft.client.Minecraft]: Setting user: DamoonCI
+[07:36:03] [Client thread/INFO] [net.minecraft.client.Minecraft]: LWJGL Version: 2.9.4
+[07:36:05] [Client thread/INFO] [FML]: Could not load splash.properties, will create a default one
+[07:36:05] [Client thread/INFO] [FML]: -- System Details --
+Details:
+	Minecraft Version: 1.12.2
+	Operating System: Linux (amd64) version 7.0.0-1020-azure
+	Java Version: 1.8.0_202, Oracle Corporation
+	Java VM Version: Java HotSpot(TM) 64-Bit Server VM (mixed mode), Oracle Corporation
+	Memory: 769930808 bytes (734 MB) / 1073741824 bytes (1024 MB) up to 3221225472 bytes (3072 MB)
+	JVM Flags: 10 total; -Xms1024M -Xmx3072M -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M -XX:+DisableExplicitGC -XX:+ParallelRefProcEnabled
+	IntCache: cache: 0, tcache: 0, allocated: 0, tallocated: 0
+	FML: 
+	Loaded coremods (and transformers): 
+	GL info: ' Vendor: 'Mesa' Version: '4.6 (Compatibility Profile) Mesa 26.2.4-1ubuntu1~26.04.1' Renderer: 'llvmpipe (LLVM 22.1.2, 256 bits)'
+[07:36:05] [Client thread/INFO] [FML]: MinecraftForge v14.23.5.2859 Initialized
+[07:36:05] [Client thread/INFO] [FML]: Starts to replace vanilla recipe ingredients with ore ingredients.
+[07:36:05] [Client thread/INFO] [FML]: Invalid recipe found with multiple oredict ingredients in the same ingredient...
+[07:36:05] [Client thread/INFO] [FML]: Replaced 1227 ore ingredients
+[07:36:05] [Client thread/INFO] [FML]: Searching /home/runner/work/damoonclient/damoonclient/e2e-home/instances/e2e-forge-1.12.2/mods for mods
+[07:36:06] [Client thread/INFO] [FML]: Forge Mod Loader has identified 5 mods to load
+[07:36:06] [Client thread/INFO] [FML]: Attempting connection with missing mods [minecraft, mcp, FML, forge, damoon] at CLIENT
+[07:36:06] [Client thread/INFO] [FML]: Attempting connection with missing mods [minecraft, mcp, FML, forge, damoon] at SERVER
+[07:36:07] [Client thread/INFO] [net.minecraft.client.resources.SimpleReloadableResourceManager]: Reloading ResourceManager: Default, FMLFileResourcePack:Forge Mod Loader, FMLFileResourcePack:Minecraft Forge, FMLFileResourcePack:Damoon Core
+[07:36:07] [Client thread/INFO] [FML]: Processing ObjectHolder annotations
+[07:36:07] [Client thread/INFO] [FML]: Found 1168 ObjectHolder annotations
+[07:36:07] [Client thread/INFO] [FML]: Identifying ItemStackHolder annotations
+[07:36:07] [Client thread/INFO] [FML]: Found 0 ItemStackHolder annotations
+[07:36:07] [Client thread/INFO] [FML]: Configured a dormant chunk cache size of 0
+[07:36:07] [Forge Version Check/INFO] [forge.VersionCheck]: [forge] Starting version check at http://files.minecraftforge.net/maven/net/minecraftforge/forge/promotions_slim.json
+[07:36:07] [Client thread/INFO] [FML]: Applying holder lookups
+[07:36:07] [Client thread/INFO] [FML]: Holder lookups applied
+[07:36:07] [Client thread/INFO] [FML]: Applying holder lookups
+[07:36:07] [Client thread/INFO] [FML]: Holder lookups applied
+[07:36:07] [Client thread/INFO] [FML]: Applying holder lookups
+[07:36:07] [Client thread/INFO] [FML]: Holder lookups applied
+[07:36:07] [Client thread/INFO] [FML]: Applying holder lookups
+[07:36:07] [Client thread/INFO] [FML]: Holder lookups applied
+[07:36:07] [Client thread/INFO] [FML]: Injecting itemstacks
+[07:36:07] [Client thread/INFO] [FML]: Itemstack injection complete
+[07:36:07] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Starting up SoundSystem...
+[07:36:07] [Forge Version Check/INFO] [forge.VersionCheck]: [forge] Found status: UP_TO_DATE Target: null
+[07:36:07] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: Initializing LWJGL OpenAL
+[07:36:07] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: (The LWJGL binding of OpenAL.  For more information, see http://www.lwjgl.org)
+[07:36:08] [Thread-4/ERROR] [net.minecraft.client.audio.SoundManager]: Error in class 'LibraryLWJGLOpenAL'
+[07:36:08] [Thread-4/ERROR] [net.minecraft.client.audio.SoundManager]: Unable to initialize OpenAL.  Probable cause: OpenAL not supported.
+[07:36:08] [Thread-4/WARN] [net.minecraft.client.audio.SoundManager]: ERROR MESSAGE:
+[07:36:08] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: Could not locate OpenAL library.
+[07:36:08] [Thread-4/WARN] [net.minecraft.client.audio.SoundManager]: STACK TRACE:
+[07:36:08] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: org.lwjgl.openal.AL.create(AL.java:156)
+[07:36:08] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: org.lwjgl.openal.AL.create(AL.java:102)
+[07:36:08] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: org.lwjgl.openal.AL.create(AL.java:206)
+[07:36:08] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: paulscode.sound.libraries.LibraryLWJGLOpenAL.init(LibraryLWJGLOpenAL.java:164)
+[07:36:08] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: paulscode.sound.SoundSystem.CommandNewLibrary(SoundSystem.java:1576)
+[07:36:08] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: paulscode.sound.SoundSystem.CommandQueue(SoundSystem.java:2572)
+[07:36:08] [Thread-4/INFO] [net.minecraft.client.audio.SoundManager]: paulscode.sound.CommandThread.run(CommandThread.java:121)
+[07:36:08] [Thread-3/INFO] [FML]: Using sync timing. 200 frames of Display.update took 765316053 nanos
+[07:36:08] [Sound Library Loader/WARN] [net.minecraft.client.audio.SoundManager]: ERROR MESSAGE:
+[07:36:08] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Could not locate OpenAL library.
+[07:36:08] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Starting up SoundSystem...
+[07:36:08] [Thread-6/INFO] [net.minecraft.client.audio.SoundManager]: Switching to No Sound
+[07:36:08] [Thread-6/INFO] [net.minecraft.client.audio.SoundManager]: (Silent Mode)
+[07:36:08] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Sound engine started
+[07:36:09] [Client thread/INFO] [FML]: Max texture size: 16384
+[07:36:10] [Client thread/INFO] [net.minecraft.client.renderer.texture.TextureMap]: Created: 512x512 textures-atlas
+[07:36:11] [Client thread/INFO] [FML]: Applying holder lookups
+[07:36:11] [Client thread/INFO] [FML]: Holder lookups applied
+[07:36:11] [Client thread/INFO] [Damoon]: 다문 코어 1.3.0 준비 (1.12.2, 모드 37개)
+[07:36:11] [Client thread/INFO] [FML]: Injecting itemstacks
+[07:36:11] [Client thread/INFO] [FML]: Itemstack injection complete
+[07:36:11] [Client thread/INFO] [FML]: Forge Mod Loader has successfully loaded 5 mods
+[07:36:11] [Client thread/INFO] [com.mojang.text2speech.NarratorLinux]: Narrator library successfully loaded
+[07:36:11] [Client thread/INFO] [Damoon]: DAMOON-SMOKE title DamoonScreen
+[07:36:11] [Client thread/INFO] [net.minecraft.client.resources.SimpleReloadableResourceManager]: Reloading ResourceManager: Default, FMLFileResourcePack:Forge Mod Loader, FMLFileResourcePack:Minecraft Forge, FMLFileResourcePack:Damoon Core
+[07:36:11] [Client thread/INFO] [net.minecraft.client.audio.SoundManager]: SoundSystem shutting down...
+[07:36:11] [Client thread/WARN] [net.minecraft.client.audio.SoundManager]: Author: Paul Lamb, www.paulscode.com
+[07:36:11] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Starting up SoundSystem...
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: Initializing LWJGL OpenAL
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: (The LWJGL binding of OpenAL.  For more information, see http://www.lwjgl.org)
+[07:36:12] [Thread-9/ERROR] [net.minecraft.client.audio.SoundManager]: Error in class 'LibraryLWJGLOpenAL'
+[07:36:12] [Thread-9/ERROR] [net.minecraft.client.audio.SoundManager]: Unable to initialize OpenAL.  Probable cause: OpenAL not supported.
+[07:36:12] [Thread-9/WARN] [net.minecraft.client.audio.SoundManager]: ERROR MESSAGE:
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: Could not locate OpenAL library.
+[07:36:12] [Thread-9/WARN] [net.minecraft.client.audio.SoundManager]: STACK TRACE:
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: org.lwjgl.openal.AL.create(AL.java:156)
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: org.lwjgl.openal.AL.create(AL.java:102)
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: org.lwjgl.openal.AL.create(AL.java:206)
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: paulscode.sound.libraries.LibraryLWJGLOpenAL.init(LibraryLWJGLOpenAL.java:164)
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: paulscode.sound.SoundSystem.CommandNewLibrary(SoundSystem.java:1576)
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: paulscode.sound.SoundSystem.CommandQueue(SoundSystem.java:2572)
+[07:36:12] [Thread-9/INFO] [net.minecraft.client.audio.SoundManager]: paulscode.sound.CommandThread.run(CommandThread.java:121)
+[07:36:12] [Sound Library Loader/WARN] [net.minecraft.client.audio.SoundManager]: ERROR MESSAGE:
+[07:36:12] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Could not locate OpenAL library.
+[07:36:12] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Starting up SoundSystem...
+[07:36:12] [Client thread/INFO] [FML]: Max texture size: 16384
+[07:36:12] [Thread-11/INFO] [net.minecraft.client.audio.SoundManager]: Switching to No Sound
+[07:36:12] [Thread-11/INFO] [net.minecraft.client.audio.SoundManager]: (Silent Mode)
+[07:36:13] [Sound Library Loader/INFO] [net.minecraft.client.audio.SoundManager]: Sound engine started
+[07:36:13] [Client thread/INFO] [net.minecraft.client.renderer.texture.TextureMap]: Created: 512x512 textures-atlas
+[07:36:15] [Client thread/INFO] [Damoon]: DAMOON-SMOKE menu
+[07:36:18] [Client thread/INFO] [Damoon]: DAMOON-SMOKE create damoon-smoke-1797147378985
+[07:36:19] [Server thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Starting integrated minecraft server version 1.12.2
+[07:36:19] [Server thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Generating keypair
+[07:36:19] [Server thread/INFO] [FML]: Injecting existing registry data into this server instance
+[07:36:19] [Server thread/INFO] [FML]: Applying holder lookups
+[07:36:19] [Server thread/INFO] [FML]: Holder lookups applied
+[07:36:19] [Server thread/INFO] [FML]: Loading dimension 0 (damoon-smoke-1797147378985) (net.minecraft.server.integrated.IntegratedServer@6b5f3892)
+[07:36:19] [Server thread/INFO] [net.minecraft.advancements.AdvancementList]: Loaded 488 advancements
+[07:36:20] [Server thread/INFO] [FML]: Loading dimension -1 (damoon-smoke-1797147378985) (net.minecraft.server.integrated.IntegratedServer@6b5f3892)
+[07:36:20] [Server thread/INFO] [FML]: Loading dimension 1 (damoon-smoke-1797147378985) (net.minecraft.server.integrated.IntegratedServer@6b5f3892)
+[07:36:20] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Preparing start region for level 0
+[07:36:20] [Server thread/INFO] [FML]: Unloading dimension -1
+[07:36:20] [Server thread/INFO] [FML]: Unloading dimension 1
+[07:36:20] [Server thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Changing view distance to 12, from 10
+[07:36:21] [Netty Local Client IO #0/INFO] [FML]: Server protocol version 2
+[07:36:21] [Netty Server IO #1/INFO] [FML]: Client protocol version 2
+[07:36:21] [Netty Server IO #1/INFO] [FML]: Client attempting to join with 5 mods : minecraft@1.12.2,damoon@1.3.0,FML@8.0.99.99,forge@14.23.5.2859,mcp@9.42
+[07:36:21] [Netty Local Client IO #0/INFO] [FML]: [Netty Local Client IO #0] Client side modded connection established
+[07:36:21] [Server thread/INFO] [FML]: [Server thread] Server side modded connection established
+[07:36:21] [Server thread/INFO] [net.minecraft.server.management.PlayerList]: DamoonCI[local:E:51121c41] logged in with entity id 0 at (520.5, 4.0, 8.5)
+[07:36:21] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: DamoonCI이(가) 게임에 참여했습니다
+[07:36:21] [Server thread/INFO] [net.minecraft.server.integrated.IntegratedServer]: Saving and pausing game...
+[07:36:21] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving chunks for level 'damoon-smoke-1797147378985'/overworld
+[07:36:21] [Client thread/INFO] [Damoon]: DAMOON-SMOKE joined
+[07:36:36] [Client thread/INFO] [Damoon]: DAMOON-SMOKE world hud=216
+[07:36:40] [Client thread/INFO] [Damoon]: DAMOON-SMOKE sneak camera=1.540 vanilla=1.540
+[07:36:40] [Client thread/INFO] [Damoon]: DAMOON-SMOKE stand camera=1.603 vanilla=1.620
+[07:36:40] [Client thread/INFO] [Damoon]: DAMOON-SMOKE ingame-menu
+[07:36:43] [Client thread/INFO] [Damoon]: DAMOON-SMOKE done mc=1.12.2 hud=325 camera=325 world=325 entity=510 ticks=585
+[07:36:43] [Client thread/INFO] [net.minecraft.client.Minecraft]: Stopping!
+[07:36:43] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Stopping server
+[07:36:43] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving players
+[07:36:44] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving worlds
+[07:36:44] [Server thread/INFO] [net.minecraft.server.MinecraftServer]: Saving chunks for level 'damoon-smoke-1797147378985'/overworld
+[07:36:44] [Server thread/INFO] [FML]: Unloading dimension 0
+[07:36:44] [Server thread/INFO] [FML]: Applying holder lookups
+[07:36:44] [Server thread/INFO] [FML]: Holder lookups applied
+[07:36:44] [Client thread/INFO] [net.minecraft.client.audio.SoundManager]: SoundSystem shutting down...
+[07:36:44] [Client thread/WARN] [net.minecraft.client.audio.SoundManager]: Author: Paul Lamb, www.paulscode.com
