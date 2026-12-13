@@ -13,7 +13,11 @@ public final class ShaderPatch {
 
     private static final String NEEDLE = "ProjMat * ModelViewMat * vec4(";
 
+    /** 벤치마크 실험용: -Diridium.exp=fsflat (지형 조각 셰이더를 단순하게) / vsflat (지형 정점 셰이더에서 조명지도·안개 빼기) */
+    private static final String EXP = System.getProperty("iridium.bench") != null ? System.getProperty("iridium.exp", "") : "";
+
     public static String patch(String src) {
+        if (src != null && !EXP.isEmpty()) src = experiment(src);
         if (src == null || !src.contains(NEEDLE)) return src;
         StringBuilder out = new StringBuilder(src.length() + 16);
         int from = 0;
@@ -51,5 +55,31 @@ public final class ShaderPatch {
     private static int skipSpace(String s, int i) {
         while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
         return i < s.length() ? i : -1;
+    }
+
+    /** 벤치마크 실험용: -Diridium.exp=notrans / nocut / nosolid → 그 지형 층을 그리지 않음 */
+    public static boolean skipLayer(net.minecraft.client.renderer.chunk.ChunkSectionLayer layer) {
+        if (EXP.isEmpty()) return false;
+        return switch (layer) {
+            case TRANSLUCENT -> EXP.contains("notrans");
+            case CUTOUT -> EXP.contains("nocut");
+            case SOLID -> EXP.contains("nosolid");
+            default -> false;
+        };
+    }
+
+    private static String experiment(String src) {
+        boolean terrainFs = src.contains("sampleNearest") && src.contains("ChunkVisibility") && src.contains("fragColor");
+        boolean terrainVs = src.contains("minecraft_sample_lightmap(Sampler2, UV2)") && src.contains("ChunkPosition");
+        if (EXP.contains("fsflat") && terrainFs) {
+            int m = src.lastIndexOf("void main()");
+            return src.substring(0, m) + "void main() {\n    vec4 color = texture(Sampler0, texCoord0) * vertexColor;\n#ifdef ALPHA_CUTOUT\n    if (color.a < ALPHA_CUTOUT) discard;\n#endif\n    fragColor = color;\n}\n";
+        }
+        if (EXP.contains("vsflat") && terrainVs) {
+            return src.replace("vertexColor = Color * minecraft_sample_lightmap(Sampler2, UV2);", "vertexColor = Color;")
+                    .replace("sphericalVertexDistance = fog_spherical_distance(pos);", "sphericalVertexDistance = 0.0;")
+                    .replace("cylindricalVertexDistance = fog_cylindrical_distance(pos);", "cylindricalVertexDistance = 0.0;");
+        }
+        return src;
     }
 }

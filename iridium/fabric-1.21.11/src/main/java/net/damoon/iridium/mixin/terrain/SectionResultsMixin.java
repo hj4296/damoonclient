@@ -19,4 +19,16 @@ public abstract class SectionResultsMixin implements OccluderHolder {
     public void iridium$setOccluders(int[] boxes) {
         iridium$occluders = boxes;
     }
+
+    @Unique private float[] iridium$layerBounds;
+
+    @Override
+    public float[] iridium$layerBounds() {
+        return iridium$layerBounds;
+    }
+
+    @Override
+    public void iridium$setLayerBounds(float[] bounds) {
+        iridium$layerBounds = bounds;
+    }
 }

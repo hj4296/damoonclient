@@ -25,6 +25,9 @@ public final class IridiumConfig {
     public boolean leafCulling = true;
     /** 다른 지형에 완전히 가려진 지형 조각을 그리지 않음 (가림 컬링) */
     public boolean terrainOcclusion = true;
+    /** 가림 컬링 자동: 몇 초마다 켬/끔 프레임 시간을 짧게 재서, 이 컴퓨터에서 더 빠를 때만 실제로 씀
+     *  (빠른 그래픽 카드에서는 가림 계산 시간이 아끼는 시간보다 커서 끄는 편이 빠름) */
+    public boolean terrainOcclusionAuto = true;
 
     /** 벽·땅 뒤에 가려진 몹·아이템·상자 등은 그리지 않기 (따로 도는 스레드가 계산) */
     public boolean occlusionCulling = true;

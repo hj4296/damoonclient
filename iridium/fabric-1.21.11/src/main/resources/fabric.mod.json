@@ -3,7 +3,7 @@
   "id": "iridium",
   "version": "${version}",
   "name": "Iridium",
-  "description": "가벼운 클라이언트 최적화: 먼 엔티티·블록 엔티티·표지판 글자 숨기기, 파티클 개수 제한, 창 비활성 시 FPS 제한. Sodium·Lithium 등과 함께 쓸 수 있어요.",
+  "description": "화면은 그대로, FPS는 크게. 안 보이는 면·가려진 지형·가려진 물과 엔티티를 그리지 않고, 지형을 구역째 묶어 그리는 클라이언트 최적화 모드. 먼 엔티티·표지판 글자 숨기기, 파티클 제한, 창 비활성 시 FPS 제한도 들어 있어요. Sodium과 함께 쓰면 지형은 Sodium에 맡기고 나머지 기능만 켭니다.",
   "authors": ["Damoon"],
   "license": "MIT",
   "icon": "assets/iridium/icon.png",

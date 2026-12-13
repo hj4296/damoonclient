@@ -50,6 +50,8 @@ public abstract class SectionCompilerMixin {
         int[] occ = IRIDIUM$OCCLUDERS.get();
         IRIDIUM$OCCLUDERS.remove();
         ((net.damoon.iridium.terrain.OccluderHolder) (Object) results).iridium$setOccluders(occ == null ? OccluderBoxes.NONE : occ);
+        ((net.damoon.iridium.terrain.OccluderHolder) (Object) results).iridium$setLayerBounds(
+                OccluderBoxes.layerBounds(results.renderedLayers.get(ChunkSectionLayer.TRANSLUCENT), results.renderedLayers.get(ChunkSectionLayer.TRIPWIRE)));
         boolean bake = IridiumConfig.INSTANCE.regionRenderingActive();
         prepare(results.renderedLayers.get(ChunkSectionLayer.SOLID), sectionPos, bake);
         prepare(results.renderedLayers.get(ChunkSectionLayer.CUTOUT), sectionPos, bake);

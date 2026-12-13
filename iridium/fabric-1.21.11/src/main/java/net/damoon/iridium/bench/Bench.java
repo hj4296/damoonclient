@@ -38,6 +38,21 @@ public final class Bench {
     private static final double MEASURE_SEC = Double.parseDouble(System.getProperty("iridium.bench.sec", "10"));
     private static final boolean ENTITIES = !Boolean.getBoolean("iridium.bench.noentities");
     private static final float[] YAWS = {0f, 90f, 180f, 270f};
+    /** 네 방향 다음 다섯 번째 구간: 측정 시간 동안 카메라가 한 바퀴 돎 (움직이며 플레이할 때처럼 매 프레임 시야가 바뀜) */
+    private static final int DIRS = YAWS.length + 1;
+
+    private static boolean rotating() {
+        return dirIndex >= YAWS.length;
+    }
+
+    private static float dirYaw() {
+        if (!rotating()) return YAWS[dirIndex];
+        return warming ? 0f : (float) ((360.0 * sec(stepStart) / MEASURE_SEC) % 360.0);
+    }
+
+    private static String dirName() {
+        return rotating() ? "회전" : (int) YAWS[dirIndex] + "°";
+    }
     /** 주면 측정하는 동안만 JFR 프로파일을 <경로>-terrain.jfr / -entities.jfr 로 저장 */
     private static final String JFR = System.getProperty("iridium.bench.jfr");
     private static jdk.jfr.Recording recording;
@@ -47,8 +62,8 @@ public final class Bench {
     private static int frameCount;
 
     // ---- 프레임 안 시간 나눠 보기 (렌더 스레드) ----
-    public static final int T_LEVEL = 0, T_SWAP = 1, T_OPAQUE = 2, T_TRANSLUCENT = 3, T_OCC = 4, T_TRIPWIRE = 5;
-    private static final long[] T_ACC = new long[6], T_START = new long[6], T_MARK = new long[6], T_SCENE = new long[6];
+    public static final int T_LEVEL = 0, T_SWAP = 1, T_OPAQUE = 2, T_TRANSLUCENT = 3, T_OCC = 4, T_TRIPWIRE = 5, T_PREP = 6, T_COLLECT = 7, T_FINISH = 8;
+    private static final long[] T_ACC = new long[9], T_START = new long[9], T_MARK = new long[9], T_SCENE = new long[9];
 
     /** 지형 그룹 그리기 시작/끝 (ChunkSectionLayerGroup 순서: 0 불투명+컷아웃, 1 반투명, 2 실) */
     public static void groupStart(int group) {
@@ -77,6 +92,11 @@ public final class Bench {
         T_ACC[slot] += System.nanoTime() - T_START[slot];
     }
 
+    /** 이미 잰 시간을 더함 (중첩 호출 등) */
+    public static void timeAdd(int slot, long ns) {
+        T_ACC[slot] += ns;
+    }
+
     public static boolean active() {
         return LABEL != null && !LABEL.isEmpty();
     }
@@ -94,6 +114,47 @@ public final class Bench {
     private static long stableSince;
     private static int lastProgress;
     private static final boolean OCCL = !"false".equals(System.getProperty("iridium.bench.occl"));
+    /** -Diridium.bench.ab=<설정 이름>: 방향마다 측정 시간을 8칸으로 나눠 그 설정(true/false)을 번갈아 끄고 켜며 따로 잼.
+     *  실행마다 흔들리는 기계 속도의 영향을 없애고 한 기능의 효과만 보려는 것 */
+    private static final String AB = System.getProperty("iridium.bench.ab");
+    private static final boolean MCPROF = Boolean.getBoolean("iridium.bench.mcprof");
+    /** 게임 자체 프로파일러를 켜 둘지 (BenchProfilerMixin) */
+    public static boolean profiling;
+    private static int abPhase = -1, abFrameMark;
+    private static long abTimeMark;
+    private static boolean abCurOn;
+    private static final long[] abFrames = new long[2];
+    private static final double[] abSec = new double[2];
+
+    private static void abSet(boolean on) {
+        try {
+            java.lang.reflect.Field f = IridiumConfig.class.getField(AB);
+            f.setBoolean(IridiumConfig.INSTANCE, on);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalArgumentException("iridium.bench.ab: 설정 이름이 틀림: " + AB, e);
+        }
+    }
+
+    /** 지금 칸을 닫고 잰 프레임을 끔/켬 쪽에 더함 */
+    private static void abClose() {
+        if (abPhase < 0) return;
+        int k = abCurOn ? 1 : 0;
+        abFrames[k] += frameCount - abFrameMark;
+        abSec[k] += (System.nanoTime() - abTimeMark) / 1e9;
+        abPhase = -1;
+    }
+
+    private static void abTick() {
+        int phase = (int) Math.min(7, sec(stepStart) / (MEASURE_SEC / 8));
+        if (phase == abPhase) return;
+        abClose();
+        abPhase = phase;
+        // 방향마다 시작 상태를 바꿔서 순서 효과도 상쇄
+        abCurOn = ((phase + dirIndex) & 1) == 1;
+        abSet(abCurOn);
+        abFrameMark = frameCount;
+        abTimeMark = System.nanoTime();
+    }
     private static boolean probeAsked;
     private static long probeHidden, probeTotal, probeCutHidden, probeCutTotal;
     private static final long[][] statSum = new long[2][3];
@@ -104,7 +165,7 @@ public final class Bench {
     private static int frameMark;
     private static final List<String> OUT = new ArrayList<>();
     private static final List<Double> sceneFrameMs = new ArrayList<>();
-    private static double sceneFrames, sceneSec;
+    private static double sceneFrames, sceneSec, staticFrames, staticSec;
     private static final StringBuilder scenePer = new StringBuilder();
 
     public static void init() {
@@ -148,6 +209,8 @@ public final class Bench {
                 go(Step.JOIN);
             }
             case JOIN -> {
+                // 번갈아 재기를 할 때는 가림 컬링 자동 판단이 끼어들지 않게
+                if (AB != null) IridiumConfig.INSTANCE.terrainOcclusionAuto = false;
                 if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) {
                     if (sec(stepStart) > 600) fail(mc, "월드에 들어가지 못함");
                     return;
@@ -206,12 +269,34 @@ public final class Bench {
         warming = true;
         sceneFrameMs.clear();
         sceneFrames = 0;
+        staticFrames = 0;
+        staticSec = 0;
+        abFrames[0] = abFrames[1] = 0;
+        abSec[0] = abSec[1] = 0;
         sceneSec = 0;
         scenePer.setLength(0);
         look(mc, YAWS[0]);
     }
 
     private static final boolean VERIFY = Boolean.getBoolean("iridium.bench.verify");
+    /** 확인 모드에서 끄고 켤 설정 (기본: 가림 컬링, enabled 면 Iridium 전체) */
+    private static final String VERIFY_FIELD = System.getProperty("iridium.bench.verifyfield", "terrainOcclusion");
+
+    private static boolean verifyGet() {
+        try {
+            return IridiumConfig.INSTANCE.enabled && IridiumConfig.class.getField(VERIFY_FIELD).getBoolean(IridiumConfig.INSTANCE);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalArgumentException("iridium.bench.verifyfield: " + VERIFY_FIELD, e);
+        }
+    }
+
+    private static void verifySet(boolean on) {
+        try {
+            IridiumConfig.class.getField(VERIFY_FIELD).setBoolean(IridiumConfig.INSTANCE, on);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalArgumentException("iridium.bench.verifyfield: " + VERIFY_FIELD, e);
+        }
+    }
     private static int verifyState, verifyMark;
     /** 이번 방향의 측정 결과를 이미 모았는지 (확인 단계에서 틱이 여러 번 지나도 한 번만) */
     private static boolean dirMeasured;
@@ -219,12 +304,12 @@ public final class Bench {
     /** @return true = 아직 확인 중 (이번 틱은 여기서 끝) */
     private static boolean verifyTick(Minecraft mc) {
         IridiumConfig cfg = IridiumConfig.INSTANCE;
-        String base = "verify-" + LABEL + "-" + (int) YAWS[dirIndex];
+        String base = "verify-" + LABEL + "-" + (step == Step.MEASURE ? "terrain" : "entities") + "-" + (int) YAWS[dirIndex];
         switch (verifyState) {
             case 0 -> {
-                if (!cfg.terrainOcclusionActive()) return false;
+                if (!verifyGet()) return false;
                 net.minecraft.client.Screenshot.grab(mc.gameDirectory, base + "-on.png", mc.getMainRenderTarget(), 1, c -> {});
-                cfg.terrainOcclusion = false;
+                verifySet(false);
                 verifyMark = frameCount;
                 verifyState = 1;
                 return true;
@@ -232,7 +317,7 @@ public final class Bench {
             case 1 -> {
                 if (frameCount < verifyMark + 3) return true;
                 net.minecraft.client.Screenshot.grab(mc.gameDirectory, base + "-off.png", mc.getMainRenderTarget(), 1, c -> {});
-                cfg.terrainOcclusion = true;
+                verifySet(true);
                 verifyMark = frameCount;
                 verifyState = 2;
                 return true;
@@ -251,7 +336,7 @@ public final class Bench {
 
     private static void measureTick(Minecraft mc) {
         if (mc.screen != null) mc.setScreen(null);
-        look(mc, YAWS[dirIndex]);
+        look(mc, dirYaw());
         if (warming) {
             if (sec(stepStart) >= WARM_SEC) {
                 warming = false;
@@ -260,17 +345,40 @@ public final class Bench {
                 T_ACC[T_OCC] = net.damoon.iridium.terrain.OcclusionCuller.timeNs;
                 System.arraycopy(T_ACC, 0, T_MARK, 0, T_ACC.length);
                 stepStart = System.nanoTime();
+                // -Diridium.bench.mcprof=true: 지형 장면 첫 방향을 재는 동안 게임 자체 프로파일러(F3+L)로 기록 (run/debug/profiling)
+                if (MCPROF && step == Step.MEASURE && dirIndex == 0) profiling = true;
             }
             return;
         }
         // 진단: 측정 끝나기 조금 전 한 프레임만 가림 질의로 "그렸지만 완전히 가려진 사각형"을 셈 (-Diridium.bench.occl=true)
-        if (OCCL && !probeAsked && !dirMeasured && sec(stepStart) >= MEASURE_SEC - 1.0) {
+        if (OCCL && !rotating() && !probeAsked && !dirMeasured && sec(stepStart) >= MEASURE_SEC - 1.0) {
             probeAsked = true;
             OcclusionProbe.request = true;
+            if (Boolean.getBoolean("iridium.bench.tdebug")) {
+                net.damoon.iridium.terrain.OccluderBoxes.DEBUG = new java.util.ArrayList<>();
+                net.damoon.iridium.terrain.OcclusionCuller.debugDump(mc.gameDirectory.toPath().resolve("occbuf-" + (int) YAWS[dirIndex] + ".pgm"));
+            }
+        } else if (net.damoon.iridium.terrain.OccluderBoxes.DEBUG != null && !net.damoon.iridium.terrain.OccluderBoxes.DEBUG.isEmpty()) {
+            java.util.List<String> d = net.damoon.iridium.terrain.OccluderBoxes.DEBUG;
+            net.damoon.iridium.terrain.OccluderBoxes.DEBUG = null;
+            d.sort(java.util.Comparator.reverseOrder());
+            net.damoon.iridium.terrain.OcclusionCuller.debugDumpFail(mc.gameDirectory.toPath().resolve("occfail-" + (int) YAWS[dirIndex] + ".ppm"));
+            line("#   반투명 층 %d개 (%d°):", d.size(), (int) YAWS[dirIndex]);
+            for (int i = 0; i < Math.min(40, d.size()); i++) line("#     %s", d.get(i));
         }
+        if (AB != null && !dirMeasured && sec(stepStart) < MEASURE_SEC) abTick();
         if (sec(stepStart) < MEASURE_SEC) return;
         if (!dirMeasured) {
             dirMeasured = true;
+            if (MCPROF && step == Step.MEASURE && dirIndex == 0) {
+                profiling = false;
+                net.minecraft.util.profiling.ProfileResults r = ((net.damoon.iridium.mixin.BenchProfilerAccessor) mc).iridium$fpsPieProfiler().getResults();
+                r.saveResults(mc.gameDirectory.toPath().resolve("iridium-prof-" + LABEL + ".txt"));
+            }
+            if (AB != null) {
+                abClose();
+                abSet(true);
+            }
             T_ACC[T_OCC] = net.damoon.iridium.terrain.OcclusionCuller.timeNs;
             for (int i = 0; i < T_ACC.length; i++) T_SCENE[i] += T_ACC[i] - T_MARK[i];
             if (OCCL && probeAsked) {
@@ -289,23 +397,27 @@ public final class Bench {
                 sceneFrames += t.length - 1;
                 sceneSec += s;
                 for (int i = 1; i < t.length; i++) sceneFrameMs.add((t[i] - t[i - 1]) / 1e6);
-                scenePer.append(String.format(Locale.ROOT, " %d°=%.1f", (int) YAWS[dirIndex], (t.length - 1) / s));
+                scenePer.append(String.format(Locale.ROOT, " %s=%.1f", dirName(), (t.length - 1) / s));
+                if (!rotating()) {
+                    staticFrames += t.length - 1;
+                    staticSec += s;
+                }
             }
         }
         // -Diridium.bench.verify=true (지형 장면): 같은 자리에서 가림 컬링 켬 → 끔 → 켬 으로 연달아 찍어
         // 가림 컬링이 보이는 것을 지우지 않는지 확인 (켬/켬 사이에 바뀐 픽셀은 구름·애니메이션이라 비교에서 뺌)
-        if (VERIFY && step == Step.MEASURE && verifyTick(mc)) return;
+        if (VERIFY && !rotating() && verifyTick(mc)) return;
         // -Diridium.bench.shots=true: 방향마다 화면을 찍어 둠 (화면이 바닐라와 같은지 확인용, 다음 방향 준비 시간에 묻힘)
-        if (Boolean.getBoolean("iridium.bench.shots")) {
+        if (Boolean.getBoolean("iridium.bench.shots") && !rotating()) {
             net.minecraft.client.Screenshot.grab(mc.gameDirectory, "bench-" + LABEL + "-" + (step == Step.MEASURE ? "terrain" : "entities") + "-" + (int) YAWS[dirIndex] + ".png",
                     mc.getMainRenderTarget(), 1, c -> {});
         }
         dirIndex++;
         dirMeasured = false;
-        if (dirIndex < YAWS.length) {
+        if (dirIndex < DIRS) {
             warming = true;
             stepStart = System.nanoTime();
-            look(mc, YAWS[dirIndex]);
+            look(mc, dirYaw());
             return;
         }
         String scene = step == Step.MEASURE ? "지형" : "엔티티";
@@ -321,18 +433,26 @@ public final class Bench {
         }
         sceneFrameMs.sort(null);
         double p99 = sceneFrameMs.isEmpty() ? 0 : sceneFrameMs.get(Math.min(sceneFrameMs.size() - 1, (int) (sceneFrameMs.size() * 0.99)));
-        line("%s | %s | 평균 %.1f FPS | 1%% 낮은 %.1f FPS |%s", LABEL, scene, sceneFrames / sceneSec, p99 > 0 ? 1000 / p99 : 0, scenePer);
+        // 평균 = 고정 네 방향 (예전 결과와 같은 기준), 회전 구간은 따로
+        line("%s | %s | 평균 %.1f FPS | 1%% 낮은 %.1f FPS |%s", LABEL, scene, staticSec > 0 ? staticFrames / staticSec : sceneFrames / sceneSec,
+                p99 > 0 ? 1000 / p99 : 0, scenePer);
         if (OCCL && probeTotal > 0) {
             line("#   %s 완전히 가려진 지형 사각형(불투명·컷아웃): %.0f%% (%d/%d) |%s | 그중 컷아웃 %d/%d", LABEL, 100.0 * probeHidden / probeTotal, probeHidden, probeTotal, probe,
                     probeCutHidden, probeCutTotal);
+        }
+        if (AB != null && abSec[0] > 0 && abSec[1] > 0) {
+            double off = abFrames[0] / abSec[0], on = abFrames[1] / abSec[1];
+            line("#   %s 번갈아 재기(%s): 끔 %.2f FPS, 켬 %.2f FPS (%+.1f%%)", LABEL, AB, off, on, 100 * (on / off - 1));
         }
         probe.setLength(0);
         probeHidden = probeTotal = probeCutHidden = probeCutTotal = 0;
         // 측정 구간의 프레임당 월드 그리기 / 화면 넘기기 / 나머지
         double frameMs = sceneSec * 1000 / Math.max(1, sceneFrames);
         double levelMs = T_SCENE[T_LEVEL] / 1e6 / Math.max(1, sceneFrames), swapMs = T_SCENE[T_SWAP] / 1e6 / Math.max(1, sceneFrames);
-        line("#   %s 프레임당 시간: 월드 그리기 %.1f ms (지형 불투명 %.1f, 반투명 %.1f), 화면 넘기기 %.1f ms, 나머지 %.1f ms", LABEL, levelMs,
-                T_SCENE[T_OPAQUE] / 1e6 / Math.max(1, sceneFrames), T_SCENE[T_TRANSLUCENT] / 1e6 / Math.max(1, sceneFrames), swapMs, frameMs - levelMs - swapMs);
+        line("#   %s 프레임당 시간: 월드 그리기 %.3f ms (지형 불투명 %.3f, 반투명 %.3f, 목록 만들기 %.3f [그중 조각 모으기 %.3f, 구역 마무리 %.3f]), 화면 넘기기 %.3f ms, 나머지 %.3f ms", LABEL, levelMs,
+                T_SCENE[T_OPAQUE] / 1e6 / Math.max(1, sceneFrames), T_SCENE[T_TRANSLUCENT] / 1e6 / Math.max(1, sceneFrames),
+                T_SCENE[T_PREP] / 1e6 / Math.max(1, sceneFrames), T_SCENE[T_COLLECT] / 1e6 / Math.max(1, sceneFrames), T_SCENE[T_FINISH] / 1e6 / Math.max(1, sceneFrames),
+                swapMs, frameMs - levelMs - swapMs);
         if (statDirs > 0 && statSum[0][0] > 0) {
             Minecraft mc0 = Minecraft.getInstance();
             double px = (double) mc0.getWindow().getWidth() * mc0.getWindow().getHeight();
@@ -343,17 +463,27 @@ public final class Bench {
         for (long[] a : statSum) Arrays.fill(a, 0);
         statDirs = 0;
         if (!Boolean.getBoolean("iridium.off") && !net.damoon.iridium.IridiumMixinPlugin.TERRAIN_REPLACED) {
-            line("#   %s 가림 컬링: 조각 %d개 중 %d개 가려서 뺌, 면 묶음 %d개 더 뺌, 계산 시간 %.2f ms/프레임", LABEL, net.damoon.iridium.terrain.OcclusionCuller.lastTested,
-                    net.damoon.iridium.terrain.OcclusionCuller.lastCulled, net.damoon.iridium.terrain.OcclusionCuller.lastCulledGroups,
+            line("#   %s 가림 컬링: 조각 %d개 중 %d개 가려서 뺌(전체 중 화면 밖 %d), 면 묶음 %d개 더 뺌, 엔티티 %d개·블록 엔티티 %d개 뺌, 계산 시간 %.2f ms/프레임", LABEL, net.damoon.iridium.terrain.OcclusionCuller.lastTested,
+                    net.damoon.iridium.terrain.OcclusionCuller.lastCulled, net.damoon.iridium.terrain.OcclusionCuller.lastOffscreen, net.damoon.iridium.terrain.OcclusionCuller.lastCulledGroups,
+                    net.damoon.iridium.terrain.DepthCulling.lastEntitiesHidden, net.damoon.iridium.terrain.DepthCulling.lastBlockEntitiesHidden,
                     T_SCENE[T_OCC] / 1e6 / Math.max(1, sceneFrames));
+            long fp = net.damoon.iridium.terrain.OcclusionCuller.fullPasses, rf = net.damoon.iridium.terrain.OcclusionCuller.reusedFrames;
+            line("#   %s 가림 자동 판단: 켬 %d번 / 전체 %d번 (마지막 시험 켬 %.2f ms, 끔 %.2f ms) | 지난 계산 다시 씀 %d%%", LABEL,
+                    net.damoon.iridium.terrain.OcclusionGovernor.decisionsOn, net.damoon.iridium.terrain.OcclusionGovernor.decisions,
+                    net.damoon.iridium.terrain.OcclusionGovernor.lastOnNs / 1e6, net.damoon.iridium.terrain.OcclusionGovernor.lastOffNs / 1e6,
+                    fp + rf == 0 ? 0 : (int) (100 * rf / (fp + rf)));
+            long tn = Math.max(1, net.damoon.iridium.terrain.OcclusionCuller.timeNs);
+            line("#   %s 가림 계산 나눔: 검사 %d%%, 가리개 그리기 %d%%, 꽉 찬 이웃 %d%%", LABEL, 100 * net.damoon.iridium.terrain.OcclusionCuller.testNs / tn,
+                    100 * net.damoon.iridium.terrain.OcclusionCuller.drawNs / tn, 100 * net.damoon.iridium.terrain.OcclusionCuller.neighborNs / tn);
             line("#   %s 지형: 구역 그리기 %d번 (조각 %d개), 사각형 %d개 그림 / %d개 건너뜀, 구역 버퍼 %d개 %.1f MB, 가려서 숨긴 것 %d",
                     LABEL, net.damoon.iridium.terrain.RegionRenderer.lastRegionDraws, net.damoon.iridium.terrain.RegionRenderer.lastSectionsBatched,
                     net.damoon.iridium.terrain.FaceCulling.lastDrawnQuads, net.damoon.iridium.terrain.FaceCulling.lastSkippedQuads,
                     net.damoon.iridium.terrain.RegionRenderer.arenaCount(), net.damoon.iridium.terrain.RegionRenderer.bytesLive() / 1048576.0,
                     net.damoon.iridium.Stats.occluded);
             int[] d = net.damoon.iridium.terrain.RegionRenderer.lastVanillaDraws, q = net.damoon.iridium.terrain.RegionRenderer.lastVanillaQuads;
-            line("#   %s 조각별로 그린 것: 불투명 %d번/%d, 컷아웃 %d번/%d, 반투명 %d번/%d, 실 %d번/%d (그리기 수/사각형 수)",
-                    LABEL, d[0], q[0], d[1], q[1], d[2], q[2], d[3], q[3]);
+            int[] hd = net.damoon.iridium.terrain.RegionRenderer.lastHiddenDraws, hq = net.damoon.iridium.terrain.RegionRenderer.lastHiddenQuads;
+            line("#   %s 조각별로 그린 것: 불투명 %d번/%d, 컷아웃 %d번/%d, 반투명 %d번/%d, 실 %d번/%d (그리기 수/사각형 수) | 가려서 뺀 반투명 %d번/%d, 실 %d번/%d",
+                    LABEL, d[0], q[0], d[1], q[1], d[2], q[2], d[3], q[3], hd[2], hq[2], hd[3], hq[3]);
         }
         if (step == Step.MEASURE && ENTITIES) {
             go(Step.SPAWN);

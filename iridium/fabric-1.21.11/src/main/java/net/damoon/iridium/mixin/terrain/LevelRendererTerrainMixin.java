@@ -39,13 +39,74 @@ import java.util.function.BiConsumer;
  */
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererTerrainMixin {
-    @Inject(method = "prepareChunkRenders", at = @At("HEAD"))
+    @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final
+    private it.unimi.dsi.fastutil.objects.ObjectArrayList<SectionRenderDispatcher.RenderSection> visibleSections;
+
+    /** 이번 프레임 시각 (조각마다 시계를 읽지 않도록 한 번만) */
+    @org.spongepowered.asm.mixin.Unique
+    private long iridium$frameMillis;
+
+    @Inject(method = "prepareChunkRenders", at = @At("HEAD"), cancellable = true)
     private void iridium$beginRegions(Matrix4fc modelView, double camX, double camY, double camZ, CallbackInfoReturnable<ChunkSectionsToRender> cir) {
+        boolean bench = net.damoon.iridium.bench.Bench.active();
+        if (bench) net.damoon.iridium.bench.Bench.timeStart(net.damoon.iridium.bench.Bench.T_PREP);
         RegionRenderer.beginFrame();
+        iridium$frameMillis = net.minecraft.util.Util.getMillis();
+        if (!IridiumConfig.INSTANCE.enabled) return; // 전체를 끈 비교용: 바닐라 순서 그대로 (아래 감싸기만 지나감)
+        // 바닐라 반복을 통째로 대신함 (결과·순서는 같고, 조각마다 하던 일만 줄임)
+        net.minecraft.client.renderer.texture.AbstractTexture atlas = net.minecraft.client.Minecraft.getInstance().getTextureManager()
+                .getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+        ChunkSectionsToRender list = net.damoon.iridium.terrain.ChunkListBuilder.build(this.visibleSections, modelView, camX, camY, camZ,
+                iridium$frameMillis, atlas.getTextureView());
+        long t = bench ? System.nanoTime() : 0;
+        list = RegionRenderer.finish(list, modelView);
+        if (bench) {
+            net.damoon.iridium.bench.Bench.timeAdd(net.damoon.iridium.bench.Bench.T_FINISH, System.nanoTime() - t);
+            net.damoon.iridium.bench.Bench.timeEnd(net.damoon.iridium.bench.Bench.T_PREP);
+        }
+        cir.setReturnValue(list);
+    }
+
+    /** 바닐라는 조각마다 시계(glfwGetTime)를 읽음 → 프레임 시작에 한 번 읽은 값을 씀 (1ms 안 차이라 나타나기 효과도 같음) */
+    @org.spongepowered.asm.mixin.injection.Redirect(method = "prepareChunkRenders", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Util;getMillis()J"))
+    private long iridium$frameMillis() {
+        return iridium$frameMillis;
+    }
+
+    /** 엔티티를 고르기 전에 이번 프레임 가림 계산 (지형 조각·엔티티·블록 엔티티가 같은 결과를 씀) */
+    @Inject(method = "extractVisibleEntities", at = @At("HEAD"))
+    private void iridium$occlusionPass(net.minecraft.client.Camera camera, net.minecraft.client.renderer.culling.Frustum frustum,
+                                       net.minecraft.client.DeltaTracker deltaTracker, net.minecraft.client.renderer.state.LevelRenderState state,
+                                       org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         // 관전자 모드(블록 안에 들어갈 수 있음)나 바닐라 가림 계산을 끈 경우에는 가림 컬링도 끔
         boolean on = IridiumConfig.INSTANCE.terrainOcclusionActive() && mc.smartCull && mc.player != null && !mc.player.isSpectator();
-        OcclusionCuller.begin(on, mc.getWindow().getWidth(), mc.getWindow().getHeight());
+        // 이 컴퓨터에서 가림 컬링이 실제로 빠른지 자동으로 재서 고름
+        on = net.damoon.iridium.terrain.OcclusionGovernor.frame(on);
+        net.minecraft.world.phys.Vec3 cam = camera.position();
+        net.damoon.iridium.terrain.DepthCulling.newFrame();
+        OcclusionCuller.runPass(this.visibleSections, on, mc.getWindow().getWidth(), mc.getWindow().getHeight(), cam.x, cam.y, cam.z);
+    }
+
+    /** 지형에 완전히 가려진 몹·아이템 등은 렌더 상태를 만들지 않음 */
+    @WrapOperation(method = "extractVisibleEntities", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z"))
+    private boolean iridium$entityOcclusion(net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher, net.minecraft.world.entity.Entity entity,
+                                            net.minecraft.client.renderer.culling.Frustum frustum, double camX, double camY, double camZ, Operation<Boolean> original) {
+        return original.call(dispatcher, entity, frustum, camX, camY, camZ)
+                && !net.damoon.iridium.terrain.DepthCulling.entityHidden(dispatcher, entity, camX, camY, camZ);
+    }
+
+    /** 지형에 완전히 가려진 블록 엔티티(상자·표지판 등)는 건너뜀 (멀리서도 보이게 만든 신호기 등 전역 목록은 그대로) */
+    @WrapOperation(method = "extractVisibleBlockEntities", at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher;tryExtractRenderState(Lnet/minecraft/world/level/block/entity/BlockEntity;FLnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)Lnet/minecraft/client/renderer/blockentity/state/BlockEntityRenderState;"))
+    private net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState iridium$blockEntityOcclusion(
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher dispatcher, net.minecraft.world.level.block.entity.BlockEntity be,
+            float partialTick, net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay crumbling,
+            Operation<net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState> original, @Local(argsOnly = true) net.minecraft.client.Camera camera) {
+        net.minecraft.world.phys.Vec3 cam = camera.position();
+        if (net.damoon.iridium.terrain.DepthCulling.blockEntityHidden(be, cam.x, cam.y, cam.z)) return null;
+        return original.call(dispatcher, be, partialTick, crumbling);
     }
 
     /** 이번 프레임의 실제 화면 행렬 (화면 흔들림·멀미 효과 포함) */
@@ -57,28 +118,14 @@ public abstract class LevelRendererTerrainMixin {
         OcclusionCuller.setMatrices(projection, modelView);
     }
 
-    /** 가림 컬링: 앞에서 그린 가리개에 완전히 가려진 조각은 빈 조각으로 바꿔 건너뜀 */
+    /** 가림 컬링: 이번 프레임 가림 계산에서 완전히 가려진 조각은 빈 조각으로 바꿔 건너뜀 */
     @WrapOperation(method = "prepareChunkRenders", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getSectionMesh()Lnet/minecraft/client/renderer/chunk/SectionMesh;"))
     private SectionMesh iridium$occlusion(SectionRenderDispatcher.RenderSection section, Operation<SectionMesh> original,
                                           @Local(argsOnly = true, ordinal = 0) double camX, @Local(argsOnly = true, ordinal = 1) double camY,
                                           @Local(argsOnly = true, ordinal = 2) double camZ) {
         SectionMesh mesh = original.call(section);
-        if (!OcclusionCuller.active() || mesh == net.minecraft.client.renderer.chunk.CompiledSectionMesh.UNCOMPILED
-                || mesh == net.minecraft.client.renderer.chunk.CompiledSectionMesh.EMPTY) return mesh;
-        BlockPos o = section.getRenderOrigin();
-        float x = (float) (o.getX() - camX), y = (float) (o.getY() - camY), z = (float) (o.getZ() - camZ);
-        // 블록 모델이 칸 밖으로 조금 튀어나올 수 있어 반 블록 넓혀서 검사
-        if (OcclusionCuller.occluded(x - 0.5f, y - 0.5f, z - 0.5f, x + 16.5f, y + 16.5f, z + 16.5f)) return net.minecraft.client.renderer.chunk.CompiledSectionMesh.EMPTY;
-        int[] boxes = mesh instanceof OccluderHolder holder ? holder.iridium$occluders() : OccluderBoxes.NONE;
-        for (int b : boxes) {
-            OcclusionCuller.drawBox(x + OccluderBoxes.x0(b), y + OccluderBoxes.y0(b), z + OccluderBoxes.z0(b),
-                    x + OccluderBoxes.x1(b), y + OccluderBoxes.y1(b), z + OccluderBoxes.z1(b));
-        }
-        // 옆·아래 조각이 통째로 꽉 찬 불투명 블록이면(산 속·땅속) 그 조각도 가리개로 (보이는 조각 목록에 없을 때가 많음)
-        if (boxes.length != 1 || boxes[0] != OccluderBoxes.FULL) {
-            OcclusionCuller.drawSolidNeighbors(section.getSectionNode(), x, y, z);
-        }
+        if (OcclusionCuller.isCulledSection(section.getSectionNode())) return net.minecraft.client.renderer.chunk.CompiledSectionMesh.EMPTY;
         return mesh;
     }
 
@@ -88,12 +135,29 @@ public abstract class LevelRendererTerrainMixin {
                                                   @Local SectionRenderDispatcher.RenderSection section,
                                                   @Local(argsOnly = true, ordinal = 0) double camX, @Local(argsOnly = true, ordinal = 1) double camY,
                                                   @Local(argsOnly = true, ordinal = 2) double camZ) {
+        if (!net.damoon.iridium.bench.Bench.active()) return iridium$collect(mesh, layer, original, section, camX, camY, camZ);
+        long t = System.nanoTime();
+        SectionBuffers r = iridium$collect(mesh, layer, original, section, camX, camY, camZ);
+        net.damoon.iridium.bench.Bench.timeAdd(net.damoon.iridium.bench.Bench.T_COLLECT, System.nanoTime() - t);
+        return r;
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private SectionBuffers iridium$collect(SectionMesh mesh, ChunkSectionLayer layer, Operation<SectionBuffers> original,
+                                           SectionRenderDispatcher.RenderSection section, double camX, double camY, double camZ) {
         SectionBuffers buffers = original.call(mesh, layer);
+        if (buffers != null && net.damoon.iridium.render.ShaderPatch.skipLayer(layer)) return null;
         if (buffers != null && buffers.getVertexBuffer() instanceof ArenaSlice slice) {
             BlockPos o = section.getRenderOrigin();
             RegionRenderer.collect(layer, buffers, slice, camX - o.getX(), camY - o.getY(), camZ - o.getZ(),
-                    section.getVisibility(net.minecraft.util.Util.getMillis()));
+                    section.getVisibility(iridium$frameMillis));
             return null; // 바닐라는 이 층을 건너뜀 (조각별 유니폼도 안 만듦)
+        }
+        if (buffers != null) OccluderBoxes.DEBUG_QUADS = buffers.getIndexCount() / 6;
+        if (buffers != null && OcclusionCuller.active() && mesh instanceof net.damoon.iridium.terrain.OccluderHolder holder
+                && OccluderBoxes.layerHidden(holder.iridium$layerBounds(), layer, section.getRenderOrigin(), camX, camY, camZ)) {
+            RegionRenderer.countHiddenLayer(layer, buffers.getIndexCount() / 6);
+            return null; // 반투명·실 층 전체가 가려짐
         }
         if (buffers != null) RegionRenderer.countVanilla(layer, buffers.getIndexCount() / 6);
         return buffers;
@@ -101,7 +165,12 @@ public abstract class LevelRendererTerrainMixin {
 
     @ModifyReturnValue(method = "prepareChunkRenders", at = @At("RETURN"))
     private ChunkSectionsToRender iridium$finishRegions(ChunkSectionsToRender value, @Local(argsOnly = true) Matrix4fc modelView) {
-        return RegionRenderer.finish(value, modelView);
+        if (!net.damoon.iridium.bench.Bench.active()) return RegionRenderer.finish(value, modelView);
+        long t = System.nanoTime();
+        ChunkSectionsToRender r = RegionRenderer.finish(value, modelView);
+        net.damoon.iridium.bench.Bench.timeAdd(net.damoon.iridium.bench.Bench.T_FINISH, System.nanoTime() - t);
+        net.damoon.iridium.bench.Bench.timeEnd(net.damoon.iridium.bench.Bench.T_PREP);
+        return r;
     }
 
     @WrapOperation(method = "prepareChunkRenders", at = @At(value = "NEW",

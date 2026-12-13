@@ -43,6 +43,14 @@ public final class RegionRenderer {
     /** 구역으로 묶지 않고 바닐라처럼 조각마다 그린 것 (층별 그리기 수 / 사각형 수) */
     public static final int[] vanillaDraws = new int[4], vanillaQuads = new int[4], lastVanillaDraws = new int[4], lastVanillaQuads = new int[4];
 
+    /** 가려서 통째로 뺀 반투명·실 층 (그리기 수 / 사각형 수) */
+    public static final int[] hiddenDraws = new int[4], hiddenQuads = new int[4], lastHiddenDraws = new int[4], lastHiddenQuads = new int[4];
+
+    public static void countHiddenLayer(ChunkSectionLayer layer, int quads) {
+        hiddenDraws[layer.ordinal()]++;
+        hiddenQuads[layer.ordinal()] += quads;
+    }
+
     public static void countVanilla(ChunkSectionLayer layer, int quads) {
         vanillaDraws[layer.ordinal()]++;
         vanillaQuads[layer.ordinal()] += quads;
@@ -159,6 +167,10 @@ public final class RegionRenderer {
         System.arraycopy(vanillaQuads, 0, lastVanillaQuads, 0, 4);
         java.util.Arrays.fill(vanillaDraws, 0);
         java.util.Arrays.fill(vanillaQuads, 0);
+        System.arraycopy(hiddenDraws, 0, lastHiddenDraws, 0, 4);
+        System.arraycopy(hiddenQuads, 0, lastHiddenQuads, 0, 4);
+        java.util.Arrays.fill(hiddenDraws, 0);
+        java.util.Arrays.fill(hiddenQuads, 0);
         drainFrees();
     }
 

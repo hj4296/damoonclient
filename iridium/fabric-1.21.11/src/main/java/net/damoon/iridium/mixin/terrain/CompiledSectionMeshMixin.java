@@ -43,9 +43,23 @@ public abstract class CompiledSectionMeshMixin implements net.damoon.iridium.ter
         iridium$occluders = boxes;
     }
 
+    @org.spongepowered.asm.mixin.Unique private float[] iridium$layerBounds;
+
+    @Override
+    public float[] iridium$layerBounds() {
+        return iridium$layerBounds;
+    }
+
+    @Override
+    public void iridium$setLayerBounds(float[] bounds) {
+        iridium$layerBounds = bounds;
+    }
+
     @Inject(method = "<init>", at = @At("TAIL"))
     private void iridium$takeOccluders(net.minecraft.client.renderer.chunk.TranslucencyPointOfView pov, net.minecraft.client.renderer.chunk.SectionCompiler.Results results, CallbackInfo ci) {
-        iridium$occluders = ((net.damoon.iridium.terrain.OccluderHolder) (Object) results).iridium$occluders();
+        net.damoon.iridium.terrain.OccluderHolder r = (net.damoon.iridium.terrain.OccluderHolder) (Object) results;
+        iridium$occluders = r.iridium$occluders();
+        iridium$layerBounds = r.iridium$layerBounds();
     }
 
     @Shadow
