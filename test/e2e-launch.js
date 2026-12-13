@@ -40,7 +40,8 @@ const progress = p => {
     log(`${label} 넣음: ${path.basename(jar)}`);
   }
   // 다문 코어는 Fabric API 없이 동작함. 다른 모드 시험용으로만 E2E_FABRIC_API=1 이면 넣음
-  if (loader === 'fabric' && process.env.E2E_FABRIC_API === '1') await mods.install('fabric-api', { gameDir, mc, loader, onLog: log });
+  // 모든 망토는 Fabric API가 있어야 함 (실제 런처도 패브릭이면 Fabric API를 같이 넣음)
+  if (loader === 'fabric' && (process.env.E2E_FABRIC_API === '1' || capesJar)) await mods.install('fabric-api', { gameDir, mc, loader, onLog: log });
   // 첫 실행 안내 화면(접근성 안내 등)이 시험을 막지 않게 게임 설정을 미리 씀
   if (process.env.E2E_OPTIONS) fs.writeFileSync(path.join(gameDir, 'options.txt'), process.env.E2E_OPTIONS.replace(/\\n/g, '\n'));
   // 다문 설정을 미리 씀 (예: E2E_DAMOON='on.leaves=false\non.fpsboost=false')
