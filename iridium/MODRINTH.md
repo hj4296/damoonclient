@@ -26,7 +26,32 @@ Iridium은 **그려도 화면에 한 점도 안 나오는 것**을 찾아서 그
 
 **비교** (같은 컴퓨터·같은 월드·같은 자리, 렌더 거리 12)
 
-{{RESULTS}}
+측정: 같은 컴퓨터(CPU 4코어)·같은 월드·같은 자리, 렌더 거리 12. 네 방향을 고정해서 본 평균과, 한 바퀴 도는 동안의 값을 함께 잽니다. 이 기계는 같은 조합도 회차마다 ±8%쯤 흔들려요.
+"Sodium + 최적화 모드 묶음" = Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling, MoreCulling.
+
+**① 그래픽 카드가 약한 컴퓨터** (그래픽 카드 없이 CPU로 그리는 llvmpipe. 내장 그래픽·오래된 노트북처럼 FPS가 실제로 모자란 경우)
+
+| 조합 | 지형 장면 FPS | 1% 낮은 FPS | 엔티티 장면 FPS | 1% 낮은 FPS | 한 바퀴 돌 때 (지형/엔티티) |
+|---|---|---|---|---|---|
+| 바닐라 | 8.6 | 7.1 | 8.2 | 7.1 | 8.3 / 8.4 |
+| Sodium | 11.4 | 9.2 | 10.9 | 8.7 | 11.5 / 11.0 |
+| Sodium + 최적화 모드 묶음 | 11.3 | 8.8 | 10.8 | 8.6 | 11.2 / 10.3 |
+| Iridium + Sodium | 11.3 | 8.9 | 11.6 | 8.7 | 11.3 / 11.2 |
+| **Iridium 혼자** | **14.5** | **10.7** | **13.6** | **9.4** | **13.0 / 12.7** |
+
+→ Iridium 혼자가 **Sodium보다 지형 +27%, 엔티티 +25%**, 최적화 모드 묶음보다 +28% / +26%, 바닐라보다 +69% / +66%. 끊김 지표(1% 낮은 FPS)도 가장 높아요.
+
+**② 빠른 그래픽 카드** (그리기 명령을 바로 버리는 드라이버로 CPU 쪽 비용만 잰 값, 지형 장면)
+
+| 조합 | 평균 FPS | 1% 낮은 FPS |
+|---|---|---|
+| 바닐라 | 733 | 317 |
+| Iridium 혼자 | 1389 | 518 |
+| Sodium + 최적화 모드 묶음 | 2151 | 729 |
+| Sodium | 2875 | 897 |
+| **Iridium + Sodium** | **2997** | **922** |
+
+→ 이 경우엔 모두 모니터 주사율(60~240Hz)보다 훨씬 높아요. Iridium 혼자도 바닐라의 약 1.9배지만, 지형을 통째로 새로 만든 Sodium의 CPU 쪽이 더 가벼워요. **그래픽 카드가 빠르면 Iridium + Sodium**을 함께 쓰는 게 가장 높았어요 (Iridium은 지형을 Sodium에 맡기고 나머지 기능만 켭니다).
 
 **지형**
 - **안 보이는 면 건너뛰기** — 카메라 반대쪽을 향한 블록 면은 방향별로 통째로 건너뜀
@@ -59,7 +84,32 @@ Every test is conservative, so the picture with Iridium on is pixel-identical to
 
 **Comparison** (same PC, same world, same spot, render distance 12)
 
-{{RESULTS_EN}}
+Measured on the same PC (4 CPU cores), same world, same spot, render distance 12. The average of four fixed view directions is shown, plus a full turn. Runs on this machine vary by about ±8%.
+"Sodium + optimization pack" = Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling, MoreCulling.
+
+**① Weak GPU** (llvmpipe software rendering, like integrated graphics or an old laptop where FPS is actually short)
+
+| Setup | Terrain FPS | 1% low | Entity FPS | 1% low | Full turn (terrain/entity) |
+|---|---|---|---|---|---|
+| Vanilla | 8.6 | 7.1 | 8.2 | 7.1 | 8.3 / 8.4 |
+| Sodium | 11.4 | 9.2 | 10.9 | 8.7 | 11.5 / 11.0 |
+| Sodium + optimization pack | 11.3 | 8.8 | 10.8 | 8.6 | 11.2 / 10.3 |
+| Iridium + Sodium | 11.3 | 8.9 | 11.6 | 8.7 | 11.3 / 11.2 |
+| **Iridium alone** | **14.5** | **10.7** | **13.6** | **9.4** | **13.0 / 12.7** |
+
+→ Iridium alone is **+27% (terrain) / +25% (entities) over Sodium**, +28% / +26% over the optimization pack and +69% / +66% over vanilla, with the best 1% lows.
+
+**② Fast GPU** (a driver that discards draw calls, so only the CPU cost is measured; terrain scene)
+
+| Setup | Average FPS | 1% low |
+|---|---|---|
+| Vanilla | 733 | 317 |
+| Iridium alone | 1389 | 518 |
+| Sodium + optimization pack | 2151 | 729 |
+| Sodium | 2875 | 897 |
+| **Iridium + Sodium** | **2997** | **922** |
+
+→ Here every setup is far above monitor refresh rates. Iridium alone is about 1.9x vanilla, but Sodium's rewritten terrain renderer is lighter on the CPU. **With a fast GPU, use Iridium + Sodium**, the fastest combination here (Iridium leaves terrain to Sodium and keeps its other features).
 
 **Terrain**
 - **Back-face skipping** — block faces pointing away from the camera are skipped per direction group
