@@ -70,7 +70,14 @@ jobs:
           Xvfb :99 -screen 0 1280x720x24 +extension GLX +extension RANDR +render -noreset &
           sleep 2
           set -o pipefail
-          timeout 1500 gradle runClientGameTest $GARGS --no-daemon 2>&1 | tee test.log
+          # GitHub 기계에서 가끔 테스트 서버가 평지 월드의 스폰 영역을 준비하다 1분 넘게 멈춤 (Iridium 지형 기능이 꺼진 Sodium 조합에서도 생김).
+          # 그때("Timeout loading world")만 한 번 더 돌림. 테스트 항목이 실패한 경우는 다시 돌리지 않음.
+          for try in 1 2; do
+            if timeout 1500 gradle runClientGameTest $GARGS --no-daemon 2>&1 | tee test.log; then exit 0; fi
+            grep -q "Timeout loading world" test.log || exit 1
+            echo "::warning::테스트 월드를 불러오다 시간이 초과돼서 한 번 더 돌립니다 ($try번째)"
+          done
+          exit 1
 
       - name: 결과 올리기 (ci/${{ matrix.branch }} 브랜치)
         if: always()
