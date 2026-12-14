@@ -48,5 +48,7 @@
   "iridium.option.fps.tooltip": "Lowers FPS while you look at another window, saving CPU, GPU and battery. Vanilla already drops to 10 FPS when minimized.",
   "iridium.option.fps.value": "Unfocused FPS",
   "iridium.option.fps.value.tooltip": "Maximum FPS while the game window is not focused.",
-  "iridium.option.fps.dynamicfps": "Disabled because Dynamic FPS already handles this."
+  "iridium.option.fps.dynamicfps": "Disabled because Dynamic FPS already handles this.",
+  "iridium.option.polling": "Lighter Input Polling",
+  "iridium.option.polling.tooltip": "Vanilla polls window input (keyboard and mouse) twice per frame. Above 1000 FPS this polls at most once per millisecond to save CPU. Input is still handled within 1 ms."
 }

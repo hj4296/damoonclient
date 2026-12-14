@@ -13,6 +13,8 @@
     "FramerateLimitTrackerMixin",
     "GameRendererMixin",
     "EventPollingMixin",
+    "EntityOutlineMixin",
+    "OutlineWriteMixin",
     "BenchFrameMixin",
     "BenchSwapMixin",
     "BenchGroupMixin",

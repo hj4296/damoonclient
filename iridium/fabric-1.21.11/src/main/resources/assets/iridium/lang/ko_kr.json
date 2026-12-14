@@ -48,5 +48,7 @@
   "iridium.option.fps.tooltip": "다른 창(브라우저, 디스코드 등)을 보고 있을 때 게임 FPS를 낮춰 CPU·그래픽카드·배터리를 아낍니다. 창을 최소화했을 때는 바닐라가 이미 10 FPS로 낮춥니다.",
   "iridium.option.fps.value": "비활성 FPS",
   "iridium.option.fps.value.tooltip": "게임 창이 포커스를 잃었을 때의 최대 FPS입니다.",
-  "iridium.option.fps.dynamicfps": "Dynamic FPS 모드가 이미 이 기능을 맡고 있어서 꺼 두었어요."
+  "iridium.option.fps.dynamicfps": "Dynamic FPS 모드가 이미 이 기능을 맡고 있어서 꺼 두었어요.",
+  "iridium.option.polling": "입력 확인 줄이기",
+  "iridium.option.polling.tooltip": "바닐라는 프레임마다 창 입력(키보드·마우스)을 두 번 확인합니다. FPS가 1000을 넘을 때 1ms에 한 번만 확인해서 CPU를 아낍니다. 입력은 늦어도 1ms 안에 처리돼요."
 }

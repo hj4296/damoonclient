@@ -33,7 +33,7 @@ public class IridiumScreen extends OptionsSubScreen {
     private final boolean terrainOccAtOpen = IridiumConfig.INSTANCE.terrainOcclusionActive();
     /** 화면을 열 때의 "지형 묶어 그리기" 값 (닫을 때 바뀌었으면 지형을 다시 만듦) */
     private final boolean regionAtOpen = IridiumConfig.INSTANCE.regionRenderingActive();
-    private OptionInstance<Boolean> entityToggle, playersToggle, blockEntityToggle, signToggle, particleToggle, fpsToggle;
+    private OptionInstance<Boolean> entityToggle, playersToggle, blockEntityToggle, signToggle, particleToggle, fpsToggle, pollToggle;
     private OptionInstance<Integer> entitySlider, blockEntitySlider, signSlider, particleSlider, fpsSlider;
 
     public IridiumScreen(Screen parent) {
@@ -67,6 +67,7 @@ public class IridiumScreen extends OptionsSubScreen {
         particleToggle = toggle("iridium.option.particles", cfg.particleLimit, v -> cfg.particleLimit = v);
         particleSlider = slider("iridium.option.particles.max", "iridium.unit.count", 1, 32, 500, cfg.maxParticles, v -> cfg.maxParticles = v);
         fpsToggle = toggle("iridium.option.fps", cfg.unfocusedFpsLimit, v -> cfg.unfocusedFpsLimit = v);
+        pollToggle = toggle("iridium.option.polling", cfg.lightEventPolling, v -> cfg.lightEventPolling = v);
         fpsSlider = slider("iridium.option.fps.value", "iridium.unit.fps", 1, 12, 5, cfg.unfocusedFps, v -> cfg.unfocusedFps = v);
 
         this.list.addBig(master);
@@ -85,6 +86,7 @@ public class IridiumScreen extends OptionsSubScreen {
         this.list.addSmall(particleToggle, particleSlider);
         this.list.addHeader(Component.translatable("iridium.header.fps"));
         this.list.addSmall(fpsToggle, fpsSlider);
+        this.list.addSmall(pollToggle);
         refreshActive();
     }
 
@@ -118,6 +120,7 @@ public class IridiumScreen extends OptionsSubScreen {
         setActive(particleToggle, on);
         setActive(particleSlider, on && cfg.particleLimit);
         setActive(fpsToggle, on && !Iridium.DYNAMIC_FPS_LOADED);
+        setActive(pollToggle, on);
         setActive(fpsSlider, on && cfg.unfocusedFpsLimit && !Iridium.DYNAMIC_FPS_LOADED);
         if (Iridium.DYNAMIC_FPS_LOADED) {
             AbstractWidget w = this.list.findOption(fpsToggle);
