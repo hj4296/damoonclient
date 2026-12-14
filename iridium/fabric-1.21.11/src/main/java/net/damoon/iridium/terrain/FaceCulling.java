@@ -15,6 +15,12 @@ public final class FaceCulling {
     /** 지난 프레임에 건너뛴 사각형 수 / 그린 사각형 수 (설정 화면 표시용) */
     public static long skippedQuads, drawnQuads, lastSkippedQuads, lastDrawnQuads;
 
+    /** 지난 프레임의 그릴 목록을 다시 쓴 프레임: 통계도 지난 값 그대로 */
+    public static void reuseStats() {
+        skippedQuads = lastSkippedQuads;
+        drawnQuads = lastDrawnQuads;
+    }
+
     public static void newFrame() {
         lastSkippedQuads = skippedQuads;
         lastDrawnQuads = drawnQuads;

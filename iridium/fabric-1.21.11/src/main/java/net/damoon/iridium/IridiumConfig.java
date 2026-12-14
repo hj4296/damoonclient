@@ -52,6 +52,9 @@ public final class IridiumConfig {
 
     /** 다른 창을 보고 있을 때 FPS 제한 */
     public boolean unfocusedFpsLimit = true;
+
+    /** 창 입력 확인을, 마지막 확인과 1ms도 안 떨어져 있으면 건너뜀 (FPS 1000 넘을 때만 차이, CPU 절약, 입력은 늦어도 1ms 안에 처리) */
+    public boolean lightEventPolling = true;
     public int unfocusedFps = 30;
 
     public static IridiumConfig INSTANCE = new IridiumConfig();
@@ -107,5 +110,6 @@ public final class IridiumConfig {
     public boolean blockEntityCullingActive() { return enabled && blockEntityCulling; }
     public boolean signTextCullingActive() { return enabled && signTextCulling; }
     public boolean particleLimitActive() { return enabled && particleLimit; }
+    public boolean lightEventPollingActive() { return enabled && lightEventPolling; }
     public boolean unfocusedFpsActive() { return enabled && unfocusedFpsLimit && !Iridium.DYNAMIC_FPS_LOADED; }
 }

@@ -26,10 +26,14 @@ public final class OcclusionGovernor {
     private static final long FIRST_NS = 3_000_000_000L, HOLD_MIN_NS = 20_000_000_000L, HOLD_MAX_NS = 120_000_000_000L;
     /** 켬이 이만큼 이상 빨라야 켬 (비슷하면 CPU를 덜 쓰는 끔) */
     private static final double MARGIN = 0.97;
+    /** 차이가 이만큼 확실하면 시험을 일찍 끝내고(4칸 뒤), 다음 시험까지 가장 길게 기다림 */
+    private static final double CLEAR_SLOW = 1.3, CLEAR_FAST = 0.75, EARLY_SLOW = 1.6, EARLY_FAST = 0.6;
 
     private static boolean useOn = true, testing, lastMode = true;
     private static int window, framesInWindow, windowFrames = 10, sinceSwitch;
-    private static long nextTest, lastStart, sleepNs, holdNs = HOLD_MIN_NS;
+    private static long nextTest, lastStart, sleepNs, holdNs = HOLD_MIN_NS, decidedAt;
+    /** 결정할 때 쓰기로 한 쪽의 프레임 시간, 그 뒤 프레임 시간의 이동 평균 (장면이 크게 바뀌면 일찍 다시 시험) */
+    private static double refNs, emaNs;
     private static final LongArrayList[] SAMPLES = {new LongArrayList(), new LongArrayList()};
 
     /** 통계: 마지막 시험의 프레임 시간 중앙값 (나노초), 결정 횟수 */
@@ -60,11 +64,17 @@ public final class OcclusionGovernor {
             nextTest = now + FIRST_NS;
             return wanted;
         }
-        // 지난 프레임 시간을 그 프레임이 쓴 모드 쪽에 넣음 (1초 넘게 걸린 프레임은 일시정지 등이라 버림)
-        if (testing && sinceSwitch >= SKIP && busy > 0 && busy < 1_000_000_000L) SAMPLES[lastMode ? 1 : 0].add(busy);
+        boolean valid = busy > 0 && busy < 1_000_000_000L; // 1초 넘게 걸린 프레임은 일시정지 등이라 버림
+        // 지난 프레임 시간을 그 프레임이 쓴 모드 쪽에 넣음 (카메라가 멈춘 프레임만: 움직이는 프레임은 새 계산 비용이 섞여 따로 판단)
+        if (testing && sinceSwitch >= SKIP && valid && !OcclusionCuller.movedThisFrame()) SAMPLES[lastMode ? 1 : 0].add(busy);
         boolean mode;
         if (!testing) {
             if (nextTest == 0) nextTest = now + FIRST_NS;
+            if (valid && refNs > 0) {
+                emaNs += (busy - emaNs) / 32.0;
+                // 결정한 뒤 장면이 크게 바뀌어 프레임 시간이 많이 달라졌으면 (최소 간격은 지키고) 일찍 다시 시험
+                if ((emaNs > refNs * EARLY_SLOW || emaNs < refNs * EARLY_FAST) && now - decidedAt >= HOLD_MIN_NS) nextTest = Math.min(nextTest, now);
+            }
             if (now >= nextTest) {
                 testing = true;
                 window = 0;
@@ -79,7 +89,7 @@ public final class OcclusionGovernor {
             mode = lastMode;
             if (++framesInWindow >= windowFrames) {
                 framesInWindow = 0;
-                if (++window >= WINDOWS) {
+                if (++window >= WINDOWS || window >= 4 && obvious()) {
                     decide(now);
                     mode = useOn;
                 } else {
@@ -92,6 +102,26 @@ public final class OcclusionGovernor {
         return mode;
     }
 
+    /**
+     * 카메라가 움직여 가림 계산을 처음부터 다시 해야 할 때, 그 계산(CPU)이 아끼는 시간보다 싼지.
+     * 아끼는 시간 = 마지막 시험에서 멈춘 카메라로 잰 (끔 - 켬) 프레임 시간. 계산 시간 = 지금까지 잰 새 계산 한 번의 평균.
+     * 빠른 그래픽 카드에서는 계산이 훨씬 비싸서 움직이는 동안 건너뛰고, 느린 그래픽 카드에서는 계속 계산합니다.
+     */
+    public static boolean fullPassWorthIt(long passNs) {
+        if (!IridiumConfig.INSTANCE.terrainOcclusionAuto || decisions == 0 || passNs <= 0) return true;
+        return lastOffNs - lastOnNs > passNs * WORTH;
+    }
+
+    /** 새 계산 비용보다 아끼는 시간이 이만큼 커야 움직이는 동안에도 계산 */
+    private static final double WORTH = 1.1;
+
+    /** 시험 도중: 양쪽 다 충분히 쟀고 차이가 아주 뚜렷하면 남은 칸을 건너뜀 (느린 쪽을 오래 쓰지 않도록) */
+    private static boolean obvious() {
+        if (SAMPLES[0].size() < 6 || SAMPLES[1].size() < 6) return false;
+        long off = median(SAMPLES[0]), on = median(SAMPLES[1]);
+        return on > off * EARLY_SLOW || on < off * EARLY_FAST;
+    }
+
     private static void decide(long now) {
         testing = false;
         nextTest = now + holdNs;
@@ -101,9 +131,14 @@ public final class OcclusionGovernor {
         lastOffNs = off;
         boolean was = useOn;
         useOn = on < off * MARGIN;
-        // 같은 결정이 이어지면 다음 시험까지 점점 길게 (시험하는 동안의 손해를 줄임), 바뀌면 다시 짧게
-        holdNs = decisions > 0 && was == useOn ? Math.min(HOLD_MAX_NS, holdNs * 2) : HOLD_MIN_NS;
+        boolean clear = on > off * CLEAR_SLOW || on < off * CLEAR_FAST;
+        // 결정이 바뀌면 다시 짧게, 차이가 뚜렷하면 가장 길게, 같은 결정이 이어지면 점점 길게 (시험하는 동안의 손해를 줄임)
+        if (decisions > 0 && was != useOn) holdNs = HOLD_MIN_NS;
+        else if (clear) holdNs = HOLD_MAX_NS;
+        else holdNs = decisions > 0 ? Math.min(HOLD_MAX_NS, holdNs * 2) : HOLD_MIN_NS;
         nextTest = now + holdNs;
+        decidedAt = now;
+        refNs = emaNs = useOn ? on : off;
         decisions++;
         if (useOn) decisionsOn++;
         // 한 칸이 0.25초쯤 되게 (6~60 프레임)

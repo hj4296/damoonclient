@@ -56,15 +56,17 @@ public abstract class LevelRendererTerrainMixin {
         // 바닐라 반복을 통째로 대신함 (결과·순서는 같고, 조각마다 하던 일만 줄임)
         net.minecraft.client.renderer.texture.AbstractTexture atlas = net.minecraft.client.Minecraft.getInstance().getTextureManager()
                 .getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+        // 구역 그리기까지 한 번에 만들고, 조건이 같으면 지난 프레임 목록을 다시 씀
         ChunkSectionsToRender list = net.damoon.iridium.terrain.ChunkListBuilder.build(this.visibleSections, modelView, camX, camY, camZ,
                 iridium$frameMillis, atlas.getTextureView());
-        long t = bench ? System.nanoTime() : 0;
-        list = RegionRenderer.finish(list, modelView);
-        if (bench) {
-            net.damoon.iridium.bench.Bench.timeAdd(net.damoon.iridium.bench.Bench.T_FINISH, System.nanoTime() - t);
-            net.damoon.iridium.bench.Bench.timeEnd(net.damoon.iridium.bench.Bench.T_PREP);
-        }
+        if (bench) net.damoon.iridium.bench.Bench.timeEnd(net.damoon.iridium.bench.Bench.T_PREP);
         cir.setReturnValue(list);
+    }
+
+    /** 보이는 조각 목록이 새로 만들어짐 (비운 뒤 다시 채움) → 지난 그릴 목록을 다시 쓰지 않음 */
+    @Inject(method = "clearVisibleSections", at = @At("HEAD"))
+    private void iridium$visibleChanged(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        net.damoon.iridium.terrain.ChunkListBuilder.visGen++;
     }
 
     /** 바닐라는 조각마다 시계(glfwGetTime)를 읽음 → 프레임 시작에 한 번 읽은 값을 씀 (1ms 안 차이라 나타나기 효과도 같음) */
@@ -147,6 +149,12 @@ public abstract class LevelRendererTerrainMixin {
                                            SectionRenderDispatcher.RenderSection section, double camX, double camY, double camZ) {
         SectionBuffers buffers = original.call(mesh, layer);
         if (buffers != null && net.damoon.iridium.render.ShaderPatch.skipLayer(layer)) return null;
+        if (buffers != null && layer == ChunkSectionLayer.TRANSLUCENT && buffers.getVertexBuffer() instanceof ArenaSlice) {
+            // 구역 버퍼에 있는 반투명 조각 (바닐라 목록 끝에 따로 붙임)
+            BlockPos o = section.getRenderOrigin();
+            RegionRenderer.collectTranslucent(buffers, o.getX(), o.getY(), o.getZ(), section.getVisibility(iridium$frameMillis));
+            return null;
+        }
         if (buffers != null && buffers.getVertexBuffer() instanceof ArenaSlice slice) {
             BlockPos o = section.getRenderOrigin();
             RegionRenderer.collect(layer, buffers, slice, camX - o.getX(), camY - o.getY(), camZ - o.getZ(),

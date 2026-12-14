@@ -55,6 +55,17 @@ public abstract class SectionCompilerMixin {
         boolean bake = IridiumConfig.INSTANCE.regionRenderingActive();
         prepare(results.renderedLayers.get(ChunkSectionLayer.SOLID), sectionPos, bake);
         prepare(results.renderedLayers.get(ChunkSectionLayer.CUTOUT), sectionPos, bake);
+        // 반투명: 정렬(사각형 중심)은 이미 조각 기준으로 계산해 둔 뒤라 정점 위치만 구역 기준으로 바꿈
+        MeshData translucent = results.renderedLayers.get(ChunkSectionLayer.TRANSLUCENT);
+        if (bake && RegionRenderer.TRANSLUCENT_REGIONS && translucent != null && translucent.indexBuffer() != null) {
+            MeshData.DrawState st = translucent.drawState();
+            if (st.format() == com.mojang.blaze3d.vertex.DefaultVertexFormat.BLOCK) {
+                RegionRenderer.bake(translucent.vertexBuffer(), st.format().getVertexSize(), st.format().getOffset(VertexFormatElement.POSITION), st.vertexCount(), sectionPos);
+                FaceData fd = new FaceData();
+                fd.baked = true;
+                ((FaceHolder) (Object) translucent).iridium$setFaces(fd);
+            }
+        }
     }
 
     private static void prepare(MeshData mesh, SectionPos pos, boolean bake) {

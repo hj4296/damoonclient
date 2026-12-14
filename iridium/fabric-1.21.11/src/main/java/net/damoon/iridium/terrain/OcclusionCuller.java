@@ -70,25 +70,39 @@ public final class OcclusionCuller {
      */
     public static void runPass(Iterable<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> sections,
                                boolean enabled, int screenW, int screenH, double camX, double camY, double camZ) {
+        // 카메라가 지난 프레임에서 움직였는지 (자동 판단이 멈춘 카메라 프레임만 비교에 쓰고, 움직일 때 새 계산을 할지 고름)
+        if (haveMatrices) {
+            PROJ.mul(VIEW, TMP);
+            movedThisFrame = camX != prevX || camY != prevY || camZ != prevZ || !TMP.equals(PREV_VP);
+            PREV_VP.set(TMP);
+            prevX = camX;
+            prevY = camY;
+            prevZ = camZ;
+        }
         // 카메라·화면 행렬·보이는 조각·블록이 지난 계산과 모두 같으면 버퍼와 결과를 그대로 다시 씀 (가만히 서 있을 때)
         if (enabled && haveMatrices && canReuse(sections, screenW, screenH, camX, camY, camZ)) {
             reuseFrame();
             return;
         }
         reuseValid = false;
+        // 새로 계산해야 하는데 그 비용(CPU)이 아끼는 시간보다 크면 이번 프레임은 가림 컬링 없이 그림 (화면은 같음).
+        // 카메라가 멈추면 (너무 잦지 않게) 다시 계산해서 그 뒤 프레임들이 다시 씀
+        long now = System.nanoTime();
+        if (enabled && haveMatrices && !OcclusionGovernor.fullPassWorthIt(fullPassNs)
+                && (movedThisFrame || now - lastFullAt < STILL_GAP_NS)) {
+            begin(false, screenW, screenH);
+            CULLED.clear();
+            skippedPasses++;
+            return;
+        }
         int epoch = EPOCH.get();
         begin(enabled, screenW, screenH);
         CULLED.clear();
         if (!active) return;
+        lastFullAt = now;
         int n = 0;
         for (net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section : sections) {
             net.minecraft.client.renderer.chunk.SectionMesh mesh = section.getSectionMesh();
-            if (n == keyNodes.length) {
-                keyNodes = Arrays.copyOf(keyNodes, n * 2 + 64);
-                keyMeshes = Arrays.copyOf(keyMeshes, n * 2 + 64);
-            }
-            keyNodes[n] = section.getSectionNode();
-            keyMeshes[n] = mesh;
             n++;
             if (mesh == net.minecraft.client.renderer.chunk.CompiledSectionMesh.UNCOMPILED || mesh == net.minecraft.client.renderer.chunk.CompiledSectionMesh.EMPTY) continue;
             net.minecraft.core.BlockPos o = section.getRenderOrigin();
@@ -116,6 +130,7 @@ public final class OcclusionCuller {
         }
         // 다음 프레임에 다시 쓸 수 있게 이번 계산의 입력을 기억
         keyCount = n;
+        keyVisGen = ChunkListBuilder.visGen;
         keyEpoch = epoch;
         keyW = screenW;
         keyH = screenH;
@@ -126,9 +141,25 @@ public final class OcclusionCuller {
         passTested = tested;
         passOffscreen = offscreen;
         reuseValid = !NO_REUSE;
-        if (keyCountMax > n) Arrays.fill(keyMeshes, n, Math.min(keyMeshes.length, keyCountMax), null);
-        keyCountMax = n;
         fullPasses++;
+        long took = System.nanoTime() - now;
+        fullPassNs = fullPassNs == 0 ? took : fullPassNs + (took - fullPassNs) / 8;
+    }
+
+    /** 카메라가 지난 프레임에서 움직였는지 */
+    private static boolean movedThisFrame;
+    private static final Matrix4f PREV_VP = new Matrix4f();
+    private static double prevX = Double.NaN, prevY, prevZ;
+    /** 새 계산 한 번의 시간 (이동 평균, 나노초) */
+    public static long fullPassNs;
+    /** 마지막 새 계산 시각, 이득이 없을 때 카메라가 멈춘 상태에서 새 계산 사이 최소 간격 */
+    private static long lastFullAt;
+    private static final long STILL_GAP_NS = 100_000_000L;
+    /** 통계: 비용이 더 커서 새 계산을 건너뛴 프레임 */
+    public static long skippedPasses;
+
+    public static boolean movedThisFrame() {
+        return movedThisFrame;
     }
 
     // ------------------------------------------------------------------ 지난 계산 다시 쓰기
@@ -138,13 +169,16 @@ public final class OcclusionCuller {
     /** 벤치마크 비교용: -Diridium.bench.noreuse=true 면 매 프레임 다시 계산 (움직이는 카메라와 같은 비용) */
     private static final boolean NO_REUSE = System.getProperty("iridium.bench") != null && Boolean.getBoolean("iridium.bench.noreuse");
     private static boolean reuseValid;
-    private static long[] keyNodes = new long[0];
-    private static Object[] keyMeshes = new Object[0];
-    private static int keyCount, keyCountMax, keyEpoch, keyW, keyH, passCulled, passTested, passOffscreen;
+    private static int keyCount, keyVisGen, keyEpoch, keyW, keyH, passCulled, passTested, passOffscreen;
     private static double keyX, keyY, keyZ;
     private static final Matrix4f TMP = new Matrix4f();
     /** 통계 (누적): 가림 계산을 새로 한 프레임 / 지난 계산을 다시 쓴 프레임 */
     public static long fullPasses, reusedFrames;
+
+    /** 지형 조각·메시·구역 버퍼가 바뀔 때마다 오르는 번호 (지난 계산을 다시 써도 되는지 판단) */
+    public static int epoch() {
+        return EPOCH.get();
+    }
 
     public static void bumpEpoch() {
         EPOCH.incrementAndGet();
@@ -155,11 +189,11 @@ public final class OcclusionCuller {
         if (!reuseValid || EPOCH.get() != keyEpoch || screenW != keyW || screenH != keyH || camX != keyX || camY != keyY || camZ != keyZ) return false;
         PROJ.mul(VIEW, TMP);
         if (!TMP.equals(VP)) return false;
+        // 보이는 조각 목록은 바닐라가 비우고 다시 채울 때만 바뀜(visGen), 조각의 위치·메시가 바뀌면 세대 번호가 오름 → 조각을 하나씩 비교하지 않아도 됨
+        if (ChunkListBuilder.visGen != keyVisGen) return false;
+        if (sections instanceof java.util.Collection<?> c) return c.size() == keyCount;
         int i = 0;
-        for (net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection section : sections) {
-            if (i >= keyCount || keyNodes[i] != section.getSectionNode() || keyMeshes[i] != section.getSectionMesh()) return false;
-            i++;
-        }
+        for (net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection ignored : sections) i++;
         return i == keyCount;
     }
 

@@ -104,6 +104,8 @@ public final class Bench {
     /** 매 프레임 시작 (BenchFrameMixin) */
     public static void frame() {
         if (frameCount < FRAMES.length) FRAMES[frameCount++] = System.nanoTime();
+        // 회전 구간: 마우스를 계속 움직이는 실제 플레이처럼 매 프레임 카메라를 돌림 (틱마다 돌리면 프레임 대부분이 멈춘 카메라가 됨)
+        if ((step == Step.MEASURE || step == Step.MEASURE2) && rotating() && !warming) look(Minecraft.getInstance(), dirYaw());
     }
 
     // ---- 진행 상태 ----
@@ -219,6 +221,9 @@ public final class Bench {
                 command(mc, "time set 6000", "weather clear", "gamemode creative @a", "gamerule advance_time false",
                         "gamerule advance_weather false", "gamerule spawn_mobs false",
                         "execute positioned " + BX + " 0 " + BZ + " positioned over motion_blocking run tp @a ~ ~10 ~ 0 5");
+                // -Diridium.bench.cmds=명령1;명령2 : 자리 잡은 뒤 더 실행할 명령 (예: 바다 찾기). 빈칸은 + 로 씀
+                String extra = System.getProperty("iridium.bench.cmds");
+                if (extra != null && !extra.isBlank()) command(mc, extra.replace('+', ' ').split(";"));
                 go(Step.SETTLE);
             }
             case SETTLE, SPAWN_SETTLE -> {
@@ -468,10 +473,12 @@ public final class Bench {
                     net.damoon.iridium.terrain.DepthCulling.lastEntitiesHidden, net.damoon.iridium.terrain.DepthCulling.lastBlockEntitiesHidden,
                     T_SCENE[T_OCC] / 1e6 / Math.max(1, sceneFrames));
             long fp = net.damoon.iridium.terrain.OcclusionCuller.fullPasses, rf = net.damoon.iridium.terrain.OcclusionCuller.reusedFrames;
-            line("#   %s 가림 자동 판단: 켬 %d번 / 전체 %d번 (마지막 시험 켬 %.2f ms, 끔 %.2f ms) | 지난 계산 다시 씀 %d%%", LABEL,
+            long lb = net.damoon.iridium.terrain.ChunkListBuilder.builtFrames, lr = net.damoon.iridium.terrain.ChunkListBuilder.reusedFrames;
+            line("#   %s 가림 자동 판단: 켬 %d번 / 전체 %d번 (마지막 시험 켬 %.2f ms, 끔 %.2f ms) | 지난 가림 계산 다시 씀 %d%% | 지난 그릴 목록 다시 씀 %d%% | 새 가림 계산 한 번 %.2f ms, 비용이 커서 건너뜀 %d번", LABEL,
                     net.damoon.iridium.terrain.OcclusionGovernor.decisionsOn, net.damoon.iridium.terrain.OcclusionGovernor.decisions,
                     net.damoon.iridium.terrain.OcclusionGovernor.lastOnNs / 1e6, net.damoon.iridium.terrain.OcclusionGovernor.lastOffNs / 1e6,
-                    fp + rf == 0 ? 0 : (int) (100 * rf / (fp + rf)));
+                    fp + rf == 0 ? 0 : (int) (100 * rf / (fp + rf)), lb + lr == 0 ? 0 : (int) (100 * lr / (lb + lr)),
+                    net.damoon.iridium.terrain.OcclusionCuller.fullPassNs / 1e6, net.damoon.iridium.terrain.OcclusionCuller.skippedPasses);
             long tn = Math.max(1, net.damoon.iridium.terrain.OcclusionCuller.timeNs);
             line("#   %s 가림 계산 나눔: 검사 %d%%, 가리개 그리기 %d%%, 꽉 찬 이웃 %d%%", LABEL, 100 * net.damoon.iridium.terrain.OcclusionCuller.testNs / tn,
                     100 * net.damoon.iridium.terrain.OcclusionCuller.drawNs / tn, 100 * net.damoon.iridium.terrain.OcclusionCuller.neighborNs / tn);
@@ -484,6 +491,8 @@ public final class Bench {
             int[] hd = net.damoon.iridium.terrain.RegionRenderer.lastHiddenDraws, hq = net.damoon.iridium.terrain.RegionRenderer.lastHiddenQuads;
             line("#   %s 조각별로 그린 것: 불투명 %d번/%d, 컷아웃 %d번/%d, 반투명 %d번/%d, 실 %d번/%d (그리기 수/사각형 수) | 가려서 뺀 반투명 %d번/%d, 실 %d번/%d",
                     LABEL, d[0], q[0], d[1], q[1], d[2], q[2], d[3], q[3], hd[2], hq[2], hd[3], hq[3]);
+            line("#   %s 반투명: 조각 %d개를 그리기 %d번으로 묶음 (먼 것부터)", LABEL,
+                    net.damoon.iridium.terrain.RegionRenderer.lastTranslucentSections, net.damoon.iridium.terrain.RegionRenderer.lastTranslucentGroups);
         }
         if (step == Step.MEASURE && ENTITIES) {
             go(Step.SPAWN);

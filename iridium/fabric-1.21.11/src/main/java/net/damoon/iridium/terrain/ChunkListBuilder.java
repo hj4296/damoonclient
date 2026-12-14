@@ -18,6 +18,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -29,24 +30,71 @@ import java.util.function.BiConsumer;
  *  - 구역 버퍼에 있는 층은 구역 목록에 넣고 (RegionRenderer)
  *  - 가려진 조각·층, 카메라 반대쪽 면 묶음은 빼고 (OcclusionCuller, FaceCulling)
  *  - 조각마다 시계 읽기·행렬 복사·믹스인 감싸기 없이 한 번에 돕니다.
+ *
+ * 다시 쓰기: 보이는 조각 목록(바닐라는 카메라가 2도 넘게 돌거나 지형이 바뀔 때만 새로 만듦), 카메라 위치,
+ * 메시·구역 버퍼(세대 번호), 가림 계산 결과, 설정이 지난 프레임과 같으면 그릴 목록을 그대로 다시 씁니다.
+ * 프레임마다 새로 쓰는 것은 유니폼(시점 행렬·조각 원점)뿐이라 결과가 똑같습니다.
  */
 public final class ChunkListBuilder {
     private ChunkListBuilder() {}
 
     private static final ChunkSectionLayer[] LAYERS = ChunkSectionLayer.values();
-    private static final DynamicUniforms.ChunkSectionInfo[] NO_INFOS = new DynamicUniforms.ChunkSectionInfo[0];
     private static final int[] TMP_FIRST = new int[8], TMP_COUNT = new int[8];
+    /** 벤치마크 비교용: -Diridium.bench.nolistreuse 이면 매 프레임 새로 만듦 */
+    private static final boolean NO_REUSE = System.getProperty("iridium.bench") != null && Boolean.getBoolean("iridium.bench.nolistreuse");
+
+    /** 바닐라가 보이는 조각 목록을 비울 때마다 +1 (LevelRendererTerrainMixin) */
+    public static int visGen;
+    /** 통계: 새로 만든 프레임 / 다시 쓴 프레임 */
+    public static long builtFrames, reusedFrames;
+
+    // 지난 목록을 만든 조건
+    private static boolean valid, keyOcc, keyFace;
+    private static int keyVisGen, keyEpoch, keyVisSize;
+    private static long keyOccPasses;
+    private static double keyX, keyY, keyZ;
+    private static GpuTextureView keyAtlas;
+
+    // 지난 목록: 층별 그리기, 유니폼 칸(원점·나타나기 정도), 인덱스 수
+    private static EnumMap<ChunkSectionLayer, List<RenderPass.Draw<GpuBufferSlice[]>>> perLayer;
+    private static int maxIndices, nInfo;
+    private static int[] infoPos = new int[3 * 1024];
+    private static float[] infoVis = new float[1024];
+    private static boolean fadingSeen;
+
+    private static int addInfo(int x, int y, int z, float visibility) {
+        if (nInfo == infoVis.length) {
+            infoVis = Arrays.copyOf(infoVis, nInfo * 2);
+            infoPos = Arrays.copyOf(infoPos, nInfo * 6);
+        }
+        infoPos[nInfo * 3] = x;
+        infoPos[nInfo * 3 + 1] = y;
+        infoPos[nInfo * 3 + 2] = z;
+        infoVis[nInfo] = visibility;
+        if (visibility < 1.0f) fadingSeen = true;
+        return nInfo++;
+    }
 
     public static ChunkSectionsToRender build(List<SectionRenderDispatcher.RenderSection> visible, Matrix4fc modelView,
                                               double camX, double camY, double camZ, long millis, GpuTextureView atlas) {
-        EnumMap<ChunkSectionLayer, List<RenderPass.Draw<GpuBufferSlice[]>>> perLayer = new EnumMap<>(ChunkSectionLayer.class);
-        for (ChunkSectionLayer layer : LAYERS) perLayer.put(layer, new ArrayList<>());
-        List<DynamicUniforms.ChunkSectionInfo> infos = new ArrayList<>();
-        int texW = atlas.getWidth(0), texH = atlas.getHeight(0);
-        // 바닐라는 조각마다 같은 행렬을 복사함 → 한 번만 복사해서 같이 씀 (유니폼에 쓰는 값은 같음)
-        Matrix4f mv = new Matrix4f(modelView);
-        int maxIndices = 0;
         boolean occlusion = OcclusionCuller.active();
+        long occPasses = occlusion ? OcclusionCuller.fullPasses : 0;
+        boolean face = IridiumConfig.INSTANCE.faceCullingActive();
+        int epoch = OcclusionCuller.epoch();
+        if (valid && !NO_REUSE && keyVisGen == visGen && keyEpoch == epoch && keyVisSize == visible.size()
+                && keyX == camX && keyY == camY && keyZ == camZ && keyOcc == occlusion && keyOccPasses == occPasses
+                && keyFace == face && keyAtlas == atlas) {
+            reusedFrames++;
+            RegionRenderer.reuseStats();
+            FaceCulling.reuseStats();
+            return emit(modelView, atlas);
+        }
+        builtFrames++;
+        perLayer = new EnumMap<>(ChunkSectionLayer.class);
+        for (ChunkSectionLayer layer : LAYERS) perLayer.put(layer, new ArrayList<>());
+        nInfo = 0;
+        fadingSeen = false;
+        int maxIdx = 0;
         for (int s = 0, size = visible.size(); s < size; s++) {
             SectionRenderDispatcher.RenderSection section = visible.get(s);
             if (occlusion && OcclusionCuller.isCulledSection(section.getSectionNode())) continue;
@@ -59,7 +107,8 @@ public final class ChunkListBuilder {
                 SectionBuffers buffers = mesh.getBuffers(layer);
                 if (buffers == null) continue;
                 if (net.damoon.iridium.render.ShaderPatch.skipLayer(layer)) continue;
-                if (buffers.getVertexBuffer() instanceof ArenaSlice slice) {
+                boolean translucent = layer == ChunkSectionLayer.TRANSLUCENT && RegionRenderer.TRANSLUCENT_REGIONS;
+                if (!translucent && buffers.getVertexBuffer() instanceof ArenaSlice slice) {
                     RegionRenderer.collect(layer, buffers, slice, rx, ry, rz, section.getVisibility(millis));
                     continue;
                 }
@@ -69,15 +118,17 @@ public final class ChunkListBuilder {
                     RegionRenderer.countHiddenLayer(layer, indexCount / 6);
                     continue; // 반투명·실 층 전체가 가려짐
                 }
-                RegionRenderer.countVanilla(layer, indexCount / 6);
-                if (infoIndex == -1) {
-                    infoIndex = infos.size();
-                    infos.add(new DynamicUniforms.ChunkSectionInfo(mv, ox, oy, oz, section.getVisibility(millis), texW, texH));
+                if (translucent) {
+                    // 반투명은 순서를 지켜 모아 두었다가 먼 것부터 묶어 그림 (구역 버퍼에 없는 조각도 같은 순서 안에)
+                    RegionRenderer.collectTranslucent(buffers, ox, oy, oz, section.getVisibility(millis));
+                    continue;
                 }
+                RegionRenderer.countVanilla(layer, indexCount / 6);
+                if (infoIndex == -1) infoIndex = addInfo(ox, oy, oz, section.getVisibility(millis));
                 GpuBuffer indexBuffer;
                 VertexFormat.IndexType indexType;
                 if (buffers.getIndexBuffer() == null) {
-                    if (indexCount > maxIndices) maxIndices = indexCount;
+                    if (indexCount > maxIdx) maxIdx = indexCount;
                     indexBuffer = null;
                     indexType = null;
                 } else {
@@ -90,7 +141,35 @@ public final class ChunkListBuilder {
                 if (draw != null) perLayer.get(layer).add(draw);
             }
         }
-        GpuBufferSlice[] slices = RenderSystem.getDynamicUniforms().writeChunkSections(infos.toArray(NO_INFOS));
+        long t = net.damoon.iridium.bench.Bench.active() ? System.nanoTime() : 0;
+        maxIdx = Math.max(maxIdx, RegionRenderer.finishInto(perLayer, ChunkListBuilder::addInfo));
+        if (t != 0) net.damoon.iridium.bench.Bench.timeAdd(net.damoon.iridium.bench.Bench.T_FINISH, System.nanoTime() - t);
+        maxIndices = maxIdx;
+        // 나타나는 중인 조각이 있으면 투명도가 프레임마다 바뀌므로 다시 쓰지 않음
+        valid = !fadingSeen && !RegionRenderer.anyFading();
+        keyVisGen = visGen;
+        keyEpoch = epoch;
+        keyVisSize = visible.size();
+        keyX = camX;
+        keyY = camY;
+        keyZ = camZ;
+        keyOcc = occlusion;
+        keyOccPasses = occPasses;
+        keyFace = face;
+        keyAtlas = atlas;
+        return emit(modelView, atlas);
+    }
+
+    /** 이번 프레임의 유니폼(시점 행렬·원점)을 써서 그릴 목록을 내줌 */
+    private static ChunkSectionsToRender emit(Matrix4fc modelView, GpuTextureView atlas) {
+        int texW = atlas.getWidth(0), texH = atlas.getHeight(0);
+        // 바닐라는 조각마다 같은 행렬을 복사함 → 한 번만 복사해서 같이 씀 (유니폼에 쓰는 값은 같음)
+        Matrix4f mv = new Matrix4f(modelView);
+        DynamicUniforms.ChunkSectionInfo[] infos = new DynamicUniforms.ChunkSectionInfo[nInfo];
+        for (int i = 0; i < nInfo; i++) {
+            infos[i] = new DynamicUniforms.ChunkSectionInfo(mv, infoPos[i * 3], infoPos[i * 3 + 1], infoPos[i * 3 + 2], infoVis[i], texW, texH);
+        }
+        GpuBufferSlice[] slices = RenderSystem.getDynamicUniforms().writeChunkSections(infos);
         return new ChunkSectionsToRender(atlas, perLayer, maxIndices, slices);
     }
 
