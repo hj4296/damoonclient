@@ -69,6 +69,7 @@ Iridium은 **그려도 화면에 한 점도 안 나오는 것**을 찾아서 그
 - **빈 윤곽선 합성 건너뛰기** — 발광 엔티티가 없을 때 화면 전체 윤곽선 합성을 건너뜀
 - **엔티티 틱 가볍게** — 물·용암이 없는 곳의 잠김 검사, 움직이지 않는 엔티티의 충돌 찾기, 닫힌 상자의 뚜껑 틱을 건너뜀 (결과 같음, 몹이 많은 곳의 끊김 감소)
 - **안 보이는 몹 틱 줄이기** — 화면에 안 그려진 가만히 있는 몹·아이템은 보일 때만 필요한 계산을 건너뜀. 보이면 바로 원래대로 (소리 내는 몹·보스·움직이는 몹은 그대로)
+- **메모리 정리 끊김 줄이기** — 몹·아이템을 그릴 때 매 프레임 생기던 쓰레기 메모리를 크게 줄여서, 메모리 정리(GC)로 생기는 순간 끊김이 줄어듦
 - **먼 엔티티·블록 엔티티·표지판 글자 숨기기** (거리 조절 가능, 플레이어·투사체·보스는 항상 표시)
 - **파티클 개수 제한**, **창 비활성 시 FPS 제한**
 
@@ -133,6 +134,7 @@ Measured on the same PC (4 CPU cores), same world, same spot, render distance 12
 - **Empty outline pass skipping** — the full-screen glowing-outline blend is skipped when no outline was drawn
 - **Lighter entity ticks** — the water/lava check is skipped where no fluid is nearby, still entities skip the collision search, and closed chests skip their lid tick (same result, less stutter with many mobs)
 - **Skip hidden mob ticks** — still mobs and items that were not drawn skip work that only matters on screen, and go back to normal as soon as they are seen (mobs that make sounds, bosses and moving mobs are left alone)
+- **Less garbage, fewer GC hitches** — far less memory is thrown away per frame when drawing mobs and items, so garbage collection pauses happen less often
 - **Far entity / block entity / sign text culling** (adjustable; players, projectiles and bosses are always shown)
 - **Particle limit**, **FPS limit while the window is unfocused**
 

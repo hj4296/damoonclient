@@ -90,27 +90,6 @@ public abstract class LevelRendererTerrainMixin {
         OcclusionCuller.runPass(this.visibleSections, on, mc.getWindow().getWidth(), mc.getWindow().getHeight(), cam.x, cam.y, cam.z);
     }
 
-    /** 지형에 완전히 가려진 몹·아이템 등은 렌더 상태를 만들지 않음 */
-    @WrapOperation(method = "extractVisibleEntities", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z"))
-    private boolean iridium$entityOcclusion(net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher, net.minecraft.world.entity.Entity entity,
-                                            net.minecraft.client.renderer.culling.Frustum frustum, double camX, double camY, double camZ, Operation<Boolean> original) {
-        return original.call(dispatcher, entity, frustum, camX, camY, camZ)
-                && !net.damoon.iridium.terrain.DepthCulling.entityHidden(dispatcher, entity, camX, camY, camZ);
-    }
-
-    /** 지형에 완전히 가려진 블록 엔티티(상자·표지판 등)는 건너뜀 (멀리서도 보이게 만든 신호기 등 전역 목록은 그대로) */
-    @WrapOperation(method = "extractVisibleBlockEntities", at = @At(value = "INVOKE", ordinal = 0,
-            target = "Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher;tryExtractRenderState(Lnet/minecraft/world/level/block/entity/BlockEntity;FLnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)Lnet/minecraft/client/renderer/blockentity/state/BlockEntityRenderState;"))
-    private net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState iridium$blockEntityOcclusion(
-            net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher dispatcher, net.minecraft.world.level.block.entity.BlockEntity be,
-            float partialTick, net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay crumbling,
-            Operation<net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState> original, @Local(argsOnly = true) net.minecraft.client.Camera camera) {
-        net.minecraft.world.phys.Vec3 cam = camera.position();
-        if (net.damoon.iridium.terrain.DepthCulling.blockEntityHidden(be, cam.x, cam.y, cam.z)) return null;
-        return original.call(dispatcher, be, partialTick, crumbling);
-    }
-
     /** 이번 프레임의 실제 화면 행렬 (화면 흔들림·멀미 효과 포함) */
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void iridium$captureMatrices(com.mojang.blaze3d.resource.GraphicsResourceAllocator allocator, net.minecraft.client.DeltaTracker deltaTracker,

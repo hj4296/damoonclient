@@ -20,6 +20,7 @@ public final class IridiumMixinPlugin implements IMixinConfigPlugin {
     public static final boolean TERRAIN_REPLACED = Stream.of("sodium", "embeddium", "rubidium", "nvidium", "bobby_sodium")
             .anyMatch(FabricLoader.getInstance()::isModLoaded);
     private static final boolean BENCH = System.getProperty("iridium.bench") != null;
+    private static final boolean SODIUM = FabricLoader.getInstance().isModLoaded("sodium");
     /** 엔티티 물리(충돌·액체)를 이미 최적화하는 모드: 있으면 Iridium의 엔티티 틱 최적화는 그 모드에 맡김 */
     public static final boolean TICK_REPLACED = Stream.of("lithium", "vmp", "canary", "radium")
             .anyMatch(FabricLoader.getInstance()::isModLoaded);
@@ -33,6 +34,11 @@ public final class IridiumMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".BenchFrameMixin") || mixinClassName.endsWith(".BenchTickMixin") || mixinClassName.endsWith(".BenchSwapMixin") || mixinClassName.endsWith(".BenchGroupMixin") || mixinClassName.endsWith(".BenchProfilerMixin") || mixinClassName.endsWith(".BenchProfilerAccessor")) return BENCH;
         if (OFF) return false;
         if (mixinClassName.contains(".tick.")) return !TICK_REPLACED;
+        // Fabric API 안쪽 클래스: 없으면(이름이 바뀐 버전) 건너뜀
+        if (mixinClassName.endsWith(".IndigoMeshCapacityMixin")) return classExists(targetClassName);
+        // 몹 모델 뒷면 건너뛰기를 부르는 자리: Sodium은 큐브 쪽 첫머리에 붙으므로 그때만 같은 자리, 아니면 할당 없는 부르는 쪽 자리
+        if (mixinClassName.endsWith(".ModelCubeInjectMixin")) return SODIUM;
+        if (mixinClassName.endsWith(".ModelPartCubeMixin")) return !SODIUM;
         // 지형 렌더링을 통째로 바꾸는 모드(Sodium 등)가 있으면 지형 쪽은 그 모드에 맡김
         if (mixinClassName.contains(".terrain.")) {
             if (TERRAIN_REPLACED) return false;
