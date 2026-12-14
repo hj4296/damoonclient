@@ -45,6 +45,8 @@ public final class ChunkListBuilder {
 
     /** 바닐라가 보이는 조각 목록을 비울 때마다 +1 (LevelRendererTerrainMixin) */
     public static int visGen;
+    /** 그릴 목록을 다시 만든 이유별 횟수: 보이는 목록 새로 만듦, 조각 바뀜, 개수, 카메라, 가림 계산 새로 함, 기타 */
+    public static final long[] REBUILD_WHY = new long[6];
     /** 통계: 새로 만든 프레임 / 다시 쓴 프레임 */
     public static long builtFrames, reusedFrames;
 
@@ -90,6 +92,12 @@ public final class ChunkListBuilder {
             return emit(modelView, atlas);
         }
         builtFrames++;
+        if (valid) {
+            // 측정용: 다시 못 쓴 이유 (여럿이면 앞의 것 하나만)
+            int why = keyVisGen != visGen ? 0 : keyEpoch != epoch ? 1 : keyVisSize != visible.size() ? 2
+                    : (keyX != camX || keyY != camY || keyZ != camZ) ? 3 : keyOccPasses != occPasses ? 4 : 5;
+            REBUILD_WHY[why]++;
+        }
         perLayer = new EnumMap<>(ChunkSectionLayer.class);
         for (ChunkSectionLayer layer : LAYERS) perLayer.put(layer, new ArrayList<>());
         nInfo = 0;

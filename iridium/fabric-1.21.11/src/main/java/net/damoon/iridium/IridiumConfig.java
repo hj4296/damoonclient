@@ -34,6 +34,8 @@ public final class IridiumConfig {
 
     /** 몹·상자 모델에서 카메라 반대쪽을 향한 면은 처음부터 만들지 않기 (그래픽 카드가 어차피 버리는 면만, 화면은 똑같음) */
     public boolean entityFaceCulling = true;
+    /** 클라이언트 엔티티 틱에서 결과가 뻔한 계산 건너뛰기 (액체 없는 곳의 물 밀림, 움직임 0일 때 엔티티 충돌 찾기) */
+    public boolean entityTickFast = true;
 
     /** 먼 엔티티 숨기기 */
     public boolean entityCulling = true;
@@ -115,5 +117,6 @@ public final class IridiumConfig {
     public boolean particleLimitActive() { return enabled && particleLimit; }
     public boolean lightEventPollingActive() { return enabled && lightEventPolling; }
     public boolean entityFaceCullingActive() { return enabled && entityFaceCulling; }
+    public boolean entityTickFastActive() { return enabled && entityTickFast; }
     public boolean unfocusedFpsActive() { return enabled && unfocusedFpsLimit && !Iridium.DYNAMIC_FPS_LOADED; }
 }

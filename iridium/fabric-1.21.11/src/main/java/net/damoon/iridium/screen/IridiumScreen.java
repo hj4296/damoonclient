@@ -33,7 +33,7 @@ public class IridiumScreen extends OptionsSubScreen {
     private final boolean terrainOccAtOpen = IridiumConfig.INSTANCE.terrainOcclusionActive();
     /** 화면을 열 때의 "지형 묶어 그리기" 값 (닫을 때 바뀌었으면 지형을 다시 만듦) */
     private final boolean regionAtOpen = IridiumConfig.INSTANCE.regionRenderingActive();
-    private OptionInstance<Boolean> entityToggle, playersToggle, blockEntityToggle, signToggle, particleToggle, fpsToggle, pollToggle, modelFaceToggle;
+    private OptionInstance<Boolean> entityToggle, playersToggle, blockEntityToggle, signToggle, particleToggle, fpsToggle, pollToggle, modelFaceToggle, tickFastToggle;
     private OptionInstance<Integer> entitySlider, blockEntitySlider, signSlider, particleSlider, fpsSlider;
 
     public IridiumScreen(Screen parent) {
@@ -58,6 +58,7 @@ public class IridiumScreen extends OptionsSubScreen {
         terrainOccToggle = toggle("iridium.option.terrainocc", cfg.terrainOcclusion, v -> cfg.terrainOcclusion = v);
         occlusionToggle = toggle("iridium.option.occlusion", cfg.occlusionCulling, v -> cfg.occlusionCulling = v);
         modelFaceToggle = toggle("iridium.option.modelface", cfg.entityFaceCulling, v -> cfg.entityFaceCulling = v);
+        tickFastToggle = toggle("iridium.option.tickfast", cfg.entityTickFast, v -> cfg.entityTickFast = v);
         entityToggle = toggle("iridium.option.entity", cfg.entityCulling, v -> cfg.entityCulling = v);
         entitySlider = slider("iridium.option.entity.distance", "iridium.unit.blocks", 2, 16, 8, cfg.entityDistance, v -> cfg.entityDistance = v);
         playersToggle = toggle("iridium.option.players", cfg.alwaysRenderPlayers, v -> cfg.alwaysRenderPlayers = v);
@@ -80,7 +81,9 @@ public class IridiumScreen extends OptionsSubScreen {
         this.list.addHeader(Component.translatable("iridium.header.entity"));
         this.list.addSmall(entityToggle, entitySlider);
         this.list.addSmall(playersToggle, occlusionToggle);
-        this.list.addSmall(modelFaceToggle);
+        // Lithium 등 엔티티 물리를 최적화하는 모드가 있으면 그 모드에 맡겨서 버튼을 숨김
+        if (net.damoon.iridium.IridiumMixinPlugin.TICK_REPLACED) this.list.addSmall(modelFaceToggle);
+        else this.list.addSmall(modelFaceToggle, tickFastToggle);
         this.list.addHeader(Component.translatable("iridium.header.blockentity"));
         this.list.addSmall(blockEntityToggle, blockEntitySlider);
         this.list.addSmall(signToggle, signSlider);
@@ -124,6 +127,7 @@ public class IridiumScreen extends OptionsSubScreen {
         setActive(fpsToggle, on && !Iridium.DYNAMIC_FPS_LOADED);
         setActive(pollToggle, on);
         setActive(modelFaceToggle, on);
+        setActive(tickFastToggle, on);
         setActive(fpsSlider, on && cfg.unfocusedFpsLimit && !Iridium.DYNAMIC_FPS_LOADED);
         if (Iridium.DYNAMIC_FPS_LOADED) {
             AbstractWidget w = this.list.findOption(fpsToggle);

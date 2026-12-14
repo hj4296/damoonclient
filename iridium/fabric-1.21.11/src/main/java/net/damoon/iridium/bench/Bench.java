@@ -59,7 +59,11 @@ public final class Bench {
 
     // ---- 프레임 시각 (렌더 스레드에서만 씀) ----
     private static final long[] FRAMES = new long[1 << 21];
-    private static int frameCount;
+    /** 그 프레임이 시작될 때까지 돈 게임 틱 수 (느린 프레임이 틱 때문인지 가려내려고) */
+    private static final int[] FRAME_TICKS = new int[1 << 21];
+    /** 번갈아 재기에서 그 프레임이 켬 쪽이었는지 */
+    private static final boolean[] FRAME_ON = new boolean[1 << 21];
+    private static int frameCount, tickTotal;
 
     // ---- 프레임 안 시간 나눠 보기 (렌더 스레드) ----
     public static final int T_LEVEL = 0, T_SWAP = 1, T_OPAQUE = 2, T_TRANSLUCENT = 3, T_OCC = 4, T_TRIPWIRE = 5, T_PREP = 6, T_COLLECT = 7, T_FINISH = 8;
@@ -97,13 +101,32 @@ public final class Bench {
         T_ACC[slot] += ns;
     }
 
+    private static long tickT0;
+    /** 측정 구간의 게임 틱 시간 합·횟수 ([0]=끔 쪽, [1]=켬 쪽, 번갈아 재기가 아니면 [1]만) */
+    private static final long[] tickNs = new long[2], tickN = new long[2];
+
+    public static void tickStart() {
+        tickT0 = System.nanoTime();
+    }
+
+    public static void tickEnd() {
+        if ((step != Step.MEASURE && step != Step.MEASURE2) || warming || tickT0 == 0) return;
+        int k = AB != null && abPhase >= 0 && !abCurOn ? 0 : 1;
+        tickNs[k] += System.nanoTime() - tickT0;
+        tickN[k]++;
+    }
+
     public static boolean active() {
         return LABEL != null && !LABEL.isEmpty();
     }
 
     /** 매 프레임 시작 (BenchFrameMixin) */
     public static void frame() {
-        if (frameCount < FRAMES.length) FRAMES[frameCount++] = System.nanoTime();
+        if (frameCount < FRAMES.length) {
+            FRAME_TICKS[frameCount] = tickTotal;
+            FRAME_ON[frameCount] = abCurOn;
+            FRAMES[frameCount++] = System.nanoTime();
+        }
         // 회전 구간: 마우스를 계속 움직이는 실제 플레이처럼 매 프레임 카메라를 돌림 (틱마다 돌리면 프레임 대부분이 멈춘 카메라가 됨)
         if ((step == Step.MEASURE || step == Step.MEASURE2) && rotating() && !warming) look(Minecraft.getInstance(), dirYaw());
     }
@@ -167,6 +190,14 @@ public final class Bench {
     private static int frameMark;
     private static final List<String> OUT = new ArrayList<>();
     private static final List<Double> sceneFrameMs = new ArrayList<>();
+    /** 틱이 있던 프레임 / 없던 프레임 (개수, 시간 합) */
+    private static final double[] tickFrameMs = new double[2];
+    private static final long[] tickFrameN = new long[2];
+    /** 번갈아 재기: [끔/켬][틱 없음/있음] */
+    private static final double[][] abTickFrameMs = new double[2][2];
+    private static final long[][] abTickFrameN = new long[2][2];
+    private static final List<Double> tickSlow = new ArrayList<>();
+    private static long gcCount0, gcMs0;
     private static double sceneFrames, sceneSec, staticFrames, staticSec;
     private static final StringBuilder scenePer = new StringBuilder();
 
@@ -174,6 +205,18 @@ public final class Bench {
         if (!active()) return;
         Iridium.LOG.info("벤치마크 모드: {}", LABEL);
         ClientTickEvents.END_CLIENT_TICK.register(Bench::tick);
+    }
+
+    private static long gcCount() {
+        long n = 0;
+        for (var g : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) n += Math.max(0, g.getCollectionCount());
+        return n;
+    }
+
+    private static long gcMs() {
+        long n = 0;
+        for (var g : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) n += Math.max(0, g.getCollectionTime());
+        return n;
     }
 
     private static double sec(long since) {
@@ -188,6 +231,7 @@ public final class Bench {
     }
 
     private static void tick(Minecraft mc) {
+        tickTotal++;
         switch (step) {
             case BOOT -> {
                 mc.options.renderDistance().set(RD);
@@ -211,8 +255,8 @@ public final class Bench {
                 go(Step.JOIN);
             }
             case JOIN -> {
-                // 번갈아 재기를 할 때는 가림 컬링 자동 판단이 끼어들지 않게
-                if (AB != null) IridiumConfig.INSTANCE.terrainOcclusionAuto = false;
+                // 지형 가림 컬링을 번갈아 잴 때는 자동 판단이 끼어들지 않게
+                if (AB != null && AB.startsWith("terrainOcclusion")) IridiumConfig.INSTANCE.terrainOcclusionAuto = false;
                 if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null) {
                     if (sec(stepStart) > 600) fail(mc, "월드에 들어가지 못함");
                     return;
@@ -273,6 +317,16 @@ public final class Bench {
         dirIndex = 0;
         warming = true;
         sceneFrameMs.clear();
+        tickSlow.clear();
+        tickFrameMs[0] = tickFrameMs[1] = 0;
+        tickFrameN[0] = tickFrameN[1] = 0;
+        tickNs[0] = tickNs[1] = tickN[0] = tickN[1] = 0;
+        for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) {
+            abTickFrameMs[a][b] = 0;
+            abTickFrameN[a][b] = 0;
+        }
+        gcCount0 = gcCount();
+        gcMs0 = gcMs();
         sceneFrames = 0;
         staticFrames = 0;
         staticSec = 0;
@@ -401,7 +455,19 @@ public final class Bench {
                 double s = (t[t.length - 1] - t[0]) / 1e9;
                 sceneFrames += t.length - 1;
                 sceneSec += s;
-                for (int i = 1; i < t.length; i++) sceneFrameMs.add((t[i] - t[i - 1]) / 1e6);
+                for (int i = 1; i < t.length; i++) {
+                    double ms = (t[i] - t[i - 1]) / 1e6;
+                    sceneFrameMs.add(ms);
+                    int k = frameMark + i;
+                    int ticked = FRAME_TICKS[k] != FRAME_TICKS[k - 1] ? 1 : 0;
+                    tickFrameMs[ticked] += ms;
+                    tickFrameN[ticked]++;
+                    int side = FRAME_ON[k - 1] ? 1 : 0;
+                    abTickFrameMs[side][ticked] += ms;
+                    abTickFrameN[side][ticked]++;
+                    // 틱 있던 프레임은 음수로 표시해서 느린 1% 안의 비율을 셈
+                    tickSlow.add(ticked == 1 ? -ms : ms);
+                }
                 scenePer.append(String.format(Locale.ROOT, " %s=%.1f", dirName(), (t.length - 1) / s));
                 if (!rotating()) {
                     staticFrames += t.length - 1;
@@ -441,6 +507,18 @@ public final class Bench {
         // 평균 = 고정 네 방향 (예전 결과와 같은 기준), 회전 구간은 따로
         line("%s | %s | 평균 %.1f FPS | 1%% 낮은 %.1f FPS |%s", LABEL, scene, staticSec > 0 ? staticFrames / staticSec : sceneFrames / sceneSec,
                 p99 > 0 ? 1000 / p99 : 0, scenePer);
+        if (!tickSlow.isEmpty()) {
+            tickSlow.sort((a, b) -> Double.compare(Math.abs(b), Math.abs(a)));
+            int slow = Math.max(1, tickSlow.size() / 100), slowTicked = 0;
+            for (int i = 0; i < slow; i++) if (tickSlow.get(i) < 0) slowTicked++;
+            line("#   %s 끊김 나눔: 틱 있는 프레임 %.3f ms (%d개), 틱 없는 프레임 %.3f ms (%d개) | 느린 1%% 프레임 중 틱 있던 것 %d%% | GC %d번 %d ms | 게임 틱 한 번 %.3f ms%s", LABEL,
+                    tickFrameMs[1] / Math.max(1, tickFrameN[1]), tickFrameN[1], tickFrameMs[0] / Math.max(1, tickFrameN[0]), tickFrameN[0],
+                    100 * slowTicked / slow, gcCount() - gcCount0, gcMs() - gcMs0, (tickNs[0] + tickNs[1]) / 1e6 / Math.max(1, tickN[0] + tickN[1]),
+                    AB != null ? String.format(Locale.ROOT, " (끔 %.3f ms / 켬 %.3f ms) | 틱 있는 프레임 끔 %.3f / 켬 %.3f ms, 틱 없는 프레임 끔 %.3f / 켬 %.3f ms",
+                            tickNs[0] / 1e6 / Math.max(1, tickN[0]), tickNs[1] / 1e6 / Math.max(1, tickN[1]),
+                            abTickFrameMs[0][1] / Math.max(1, abTickFrameN[0][1]), abTickFrameMs[1][1] / Math.max(1, abTickFrameN[1][1]),
+                            abTickFrameMs[0][0] / Math.max(1, abTickFrameN[0][0]), abTickFrameMs[1][0] / Math.max(1, abTickFrameN[1][0])) : "");
+        }
         if (OCCL && probeTotal > 0) {
             line("#   %s 완전히 가려진 지형 사각형(불투명·컷아웃): %.0f%% (%d/%d) |%s | 그중 컷아웃 %d/%d", LABEL, 100.0 * probeHidden / probeTotal, probeHidden, probeTotal, probe,
                     probeCutHidden, probeCutTotal);
@@ -479,6 +557,8 @@ public final class Bench {
                     net.damoon.iridium.terrain.OcclusionGovernor.lastOnNs / 1e6, net.damoon.iridium.terrain.OcclusionGovernor.lastOffNs / 1e6,
                     fp + rf == 0 ? 0 : (int) (100 * rf / (fp + rf)), lb + lr == 0 ? 0 : (int) (100 * lr / (lb + lr)),
                     net.damoon.iridium.terrain.OcclusionCuller.fullPassNs / 1e6, net.damoon.iridium.terrain.OcclusionCuller.skippedPasses);
+            long[] w = net.damoon.iridium.terrain.ChunkListBuilder.REBUILD_WHY;
+            line("#   %s 그릴 목록 다시 만든 이유: 보이는 목록 %d, 조각 바뀜 %d, 개수 %d, 카메라 %d, 가림 새 계산 %d, 기타 %d", LABEL, w[0], w[1], w[2], w[3], w[4], w[5]);
             long tn = Math.max(1, net.damoon.iridium.terrain.OcclusionCuller.timeNs);
             line("#   %s 가림 계산 나눔: 검사 %d%%, 가리개 그리기 %d%%, 꽉 찬 이웃 %d%%", LABEL, 100 * net.damoon.iridium.terrain.OcclusionCuller.testNs / tn,
                     100 * net.damoon.iridium.terrain.OcclusionCuller.drawNs / tn, 100 * net.damoon.iridium.terrain.OcclusionCuller.neighborNs / tn);

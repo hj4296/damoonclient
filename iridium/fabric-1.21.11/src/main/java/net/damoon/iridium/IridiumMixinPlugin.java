@@ -20,6 +20,9 @@ public final class IridiumMixinPlugin implements IMixinConfigPlugin {
     public static final boolean TERRAIN_REPLACED = Stream.of("sodium", "embeddium", "rubidium", "nvidium", "bobby_sodium")
             .anyMatch(FabricLoader.getInstance()::isModLoaded);
     private static final boolean BENCH = System.getProperty("iridium.bench") != null;
+    /** 엔티티 물리(충돌·액체)를 이미 최적화하는 모드: 있으면 Iridium의 엔티티 틱 최적화는 그 모드에 맡김 */
+    public static final boolean TICK_REPLACED = Stream.of("lithium", "vmp", "canary", "radium")
+            .anyMatch(FabricLoader.getInstance()::isModLoaded);
 
     @Override public void onLoad(String mixinPackage) {}
     @Override public String getRefMapperConfig() { return null; }
@@ -27,8 +30,9 @@ public final class IridiumMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         // 벤치마크용 프레임 기록은 -Diridium.bench 일 때만, Iridium을 꺼도 적용
-        if (mixinClassName.endsWith(".BenchFrameMixin") || mixinClassName.endsWith(".BenchSwapMixin") || mixinClassName.endsWith(".BenchGroupMixin") || mixinClassName.endsWith(".BenchProfilerMixin") || mixinClassName.endsWith(".BenchProfilerAccessor")) return BENCH;
+        if (mixinClassName.endsWith(".BenchFrameMixin") || mixinClassName.endsWith(".BenchTickMixin") || mixinClassName.endsWith(".BenchSwapMixin") || mixinClassName.endsWith(".BenchGroupMixin") || mixinClassName.endsWith(".BenchProfilerMixin") || mixinClassName.endsWith(".BenchProfilerAccessor")) return BENCH;
         if (OFF) return false;
+        if (mixinClassName.contains(".tick.")) return !TICK_REPLACED;
         // 지형 렌더링을 통째로 바꾸는 모드(Sodium 등)가 있으면 지형 쪽은 그 모드에 맡김
         if (mixinClassName.contains(".terrain.")) {
             if (TERRAIN_REPLACED) return false;

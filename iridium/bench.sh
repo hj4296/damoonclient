@@ -3,6 +3,7 @@
 # 사용법: bash iridium/bench.sh [조합...]
 #   조합: vanilla iridium sodium sodiumpack iridium+sodium (기본: 모두)
 #   BENCH_NOOP=1 이면 그래픽 카드 몫을 0으로 (Mesa GALLIUM_NOOP: 그리기 명령을 버림 → 게임 쪽 CPU 비용만 잼, 아주 빠른 그래픽 카드 가정)
+#     이때 드라이버의 일 처리 스레드는 끔(GALLIUM_THREAD=0): 이 드라이버는 그 스레드로 버퍼를 다시 쓰면 가끔 멈춰서(바닐라 손 그리기에서도 생김) 모든 조합을 같게 끔
 #   BENCH_ARGS 로 벤치마크 설정 추가 (예: "-Diridium.bench.sec=5 -Diridium.bench.noentities=true")
 # 실제 게임(runClient)을 그대로 켜서 잽니다. 화면이 필요합니다 (리눅스는 Xvfb :99, 소프트웨어 렌더링 llvmpipe).
 set -u
@@ -48,10 +49,10 @@ run() { # run <이름> <iridium 켬 true/false> <추가 모드 폴더 또는 빈
   mkdir -p "$R/saves" && cp -r "$WORLD" "$R/saves/iridium-bench"
   # 첫 실행 안내 화면(접근성)이 뜨면 월드에 들어가지 않으니 꺼 둠
   printf 'onboardAccessibility:false\ntutorialStep:none\njoinedFirstServer:true\n' > "$R/options.txt"
-  if [ "$MODE" = noop ]; then export GALLIUM_NOOP=1; else unset GALLIUM_NOOP; fi
+  if [ "$MODE" = noop ]; then export GALLIUM_NOOP=1 GALLIUM_THREAD=0; else unset GALLIUM_NOOP GALLIUM_THREAD; fi
   (cd "$PROJ" && timeout 1800 "$GRADLE" runClient "${gargs[@]}" > "$HERE/.bench-$name-$MODE.log" 2>&1)
   echo "(종료 코드 $?)"
-  unset GALLIUM_NOOP
+  unset GALLIUM_NOOP GALLIUM_THREAD
   cat "$R/iridium-bench.txt" 2>/dev/null | tee -a "$OUT"
 }
 

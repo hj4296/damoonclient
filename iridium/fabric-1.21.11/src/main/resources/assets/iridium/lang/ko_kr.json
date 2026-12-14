@@ -25,6 +25,8 @@
   "iridium.header.entity": "엔티티",
   "iridium.option.modelface": "몹 모델 뒷면 건너뛰기",
   "iridium.option.modelface.tooltip": "몹·동물·상자 모델에서 카메라 반대쪽을 향한 면은 처음부터 만들지 않습니다. 그래픽 카드가 어차피 버리는 면만 빼서 화면은 똑같고, 몹이 많은 곳에서 FPS가 오릅니다.",
+  "iridium.option.tickfast": "엔티티 틱 가볍게",
+  "iridium.option.tickfast.tooltip": "몹·아이템이 틱마다 하는 계산 중 결과가 뻔한 것을 건너뜁니다. 근처에 물·용암이 한 칸도 없으면 잠김 검사를 생략하고, 움직이지 않는 엔티티는 주변 엔티티 충돌 찾기를 생략해요. 결과는 바닐라와 같고, 몹이 많은 곳에서 끊김이 줄어요. (Lithium이 있으면 그쪽에 맡겨요)",
   "iridium.option.entity": "먼 엔티티 숨기기",
   "iridium.option.entity.tooltip": "설정한 거리보다 먼 몹·동물·아이템 등은 그리지 않습니다. 몹 농장이나 사람이 많은 곳에서 FPS가 크게 오릅니다. 화살 같은 투사체, 보스, 발광 효과가 있는 엔티티는 항상 보입니다.",
   "iridium.option.entity.distance": "엔티티 거리",

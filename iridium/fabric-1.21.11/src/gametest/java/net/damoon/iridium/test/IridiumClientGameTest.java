@@ -55,7 +55,25 @@ public class IridiumClientGameTest implements FabricClientGameTest {
         ctx.takeScreenshot("iridium-02-settings-menu");
         ctx.setScreen(() -> null);
 
+        // GitHub 기계에서 가끔 테스트 서버가 스폰 영역 준비 중 멈춤: 45초 안에 월드가 안 열리면 모든 스레드가 어디서 멈췄는지 기록
+        Thread dumper = new Thread(() -> {
+            try {
+                Thread.sleep(45_000);
+            } catch (InterruptedException e) {
+                return;
+            }
+            StringBuilder sb = new StringBuilder("월드가 45초 안에 안 열림: 스레드 상태\n");
+            for (var e : Thread.getAllStackTraces().entrySet()) {
+                Thread t = e.getKey();
+                sb.append("\"").append(t.getName()).append("\" ").append(t.getState()).append('\n');
+                for (StackTraceElement el : e.getValue()) sb.append("    at ").append(el).append('\n');
+            }
+            LOG.warn(sb.toString());
+        }, "Iridium 테스트 감시");
+        dumper.setDaemon(true);
+        dumper.start();
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            dumper.interrupt();
             sp.getClientWorld().waitForChunksRender();
             TestServerContext server = sp.getServer();
             server.runCommand("time set noon");
@@ -123,7 +141,25 @@ public class IridiumClientGameTest implements FabricClientGameTest {
             ctx.waitTicks(10);
             ctx.takeScreenshot("iridium-05-particles");
 
-            // 4) 월드 안에서 설정 화면 (실시간 통계 줄)
+            // 4) 엔티티 틱 최적화(액체 없는 곳 건너뛰기)가 물 판정을 바꾸지 않는지: 클라이언트 쪽 엔티티의 "물에 있음"
+            cfg.enabled = true;
+            // (카메라 앞쪽에 둠: EntityCulling 같은 모드는 안 보이는 엔티티의 틱을 건너뛰어서 물 판정이 안 바뀜)
+            server.runCommand("fill 12 -60 -10 14 -59 -8 water");
+            server.runCommand("summon cow 13.5 -60 -8.5 {NoAI:1b,Silent:1b,CustomName:\"iridium-wet\"}");
+            server.runCommand("summon cow 13.5 -60 9.5 {NoAI:1b,Silent:1b,CustomName:\"iridium-dry\"}");
+            ctx.waitTicks(20);
+            check(ctx.computeOnClient(mc -> inWater(mc, "iridium-wet")) == Boolean.TRUE, "물속 소는 클라이언트에서도 물에 있어야 함");
+            check(ctx.computeOnClient(mc -> inWater(mc, "iridium-dry")) == Boolean.FALSE, "마른 땅의 소는 물에 없어야 함");
+            // 이미 "액체 없음"으로 센 구역에 물을 붓고 빼기 (블록이 바뀔 때 개수를 고치는지)
+            server.runCommand("setblock 13 -60 9 water");
+            ctx.waitTicks(10);
+            check(ctx.computeOnClient(mc -> inWater(mc, "iridium-dry")) == Boolean.TRUE, "물을 부으면 바로 물에 있어야 함");
+            // 그새 옆으로 흘러 퍼진 물까지 모두 비움
+            server.runCommand("fill 9 -60 5 17 -59 13 air replace water");
+            ctx.waitTicks(10);
+            check(ctx.computeOnClient(mc -> inWater(mc, "iridium-dry")) == Boolean.FALSE, "물을 빼면 다시 물에 없어야 함");
+
+            // 5) 월드 안에서 설정 화면 (실시간 통계 줄)
             ctx.waitTicks(40);
             ctx.setScreen(() -> new IridiumScreen(null));
             ctx.waitTicks(10);
@@ -165,6 +201,14 @@ public class IridiumClientGameTest implements FabricClientGameTest {
         server.runCommand("particle minecraft:flame 15 -58 0 3 2 3 0 20000 force");
         ctx.waitTicks(3);
         return ctx.computeOnClient(mc -> Integer.parseInt(mc.particleEngine.countParticles()));
+    }
+
+    /** 이름으로 찾은 클라이언트 엔티티가 물에 있는지 (못 찾으면 null) */
+    private static Boolean inWater(Minecraft mc, String name) {
+        for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+            if (e.hasCustomName() && name.equals(e.getCustomName().getString())) return e.isInWater();
+        }
+        return null;
     }
 
     private void log(String fmt, Object... args) {

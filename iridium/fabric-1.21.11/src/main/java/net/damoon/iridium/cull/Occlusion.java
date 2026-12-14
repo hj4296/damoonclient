@@ -47,6 +47,11 @@ public final class Occlusion {
     private static final double MAX_DIST2 = 160 * 160;
 
     private static volatile Target[] targets = new Target[0];
+    /** 블록 엔티티(상자·표지판 등)는 잘 안 바뀌어서 10틱마다나 카메라가 다른 청크로 갈 때만 다시 모음 (틱마다 주변 청크 289개를 훑으면 틱이 길어져 끊김이 생김) */
+    private static volatile Target[] beTargets = new Target[0];
+    private static ClientLevel beLevel;
+    private static int beTick, beChunkX, beChunkZ, beRadius = -1;
+    private static final int BE_REFRESH_TICKS = 10;
     private static volatile ClientLevel level;
     private static volatile double camX, camY, camZ;
     private static volatile boolean running;
@@ -60,8 +65,10 @@ public final class Occlusion {
     /** 렌더 쪽: 이번 프레임에 건너뛸지 */
     public static boolean hidden(Object o) {
         if (!active() || !(o instanceof Cullable c) || !c.iridium$hidden()) return false;
-        // 목록에서 빠진 지 오래된 것(이름이 붙었거나 멀어진 것 등)은 보임으로 침
-        return tickCounter - c.iridium$cullTick() <= 5;
+        // 목록에서 빠진 지 오래된 것(멀어진 것 등)은 보임으로 침
+        if (tickCounter - c.iridium$cullTick() > 5) return false;
+        // 이름표·발광·탄 것 여부는 그릴 때 봄 (틱마다 엔티티 수백 개의 데이터를 읽으면 틱이 길어짐; 그릴 때는 어차피 읽는 값)
+        return !(o instanceof Entity e) || cullableNow(Minecraft.getInstance(), e);
     }
 
     /** 틱마다(메인 스레드): 대상 목록과 카메라 위치를 계산 스레드에 넘김 */
@@ -71,6 +78,8 @@ public final class Occlusion {
         tickCounter++;
         if (lvl == null || !cam.isInitialized() || !active()) {
             targets = new Target[0];
+            beTargets = new Target[0];
+            beLevel = null;
             level = null;
             return;
         }
@@ -80,27 +89,39 @@ public final class Occlusion {
         camZ = c.z;
         building.clear();
         for (Entity e : lvl.entitiesForRendering()) {
-            if (!cullableEntity(mc, e)) continue;
-            if (e.distanceToSqr(c) > MAX_DIST2) continue;
+            if (!cullableType(e)) continue;
             AABB b = e.getBoundingBox();
+            double mx = (b.minX + b.maxX) * 0.5 - c.x, my = (b.minY + b.maxY) * 0.5 - c.y, mz = (b.minZ + b.maxZ) * 0.5 - c.z;
+            if (mx * mx + my * my + mz * mz > MAX_DIST2) continue;
             building.add(new Target((Cullable) e, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ));
-        }
-        int r = Math.min(mc.options.getEffectiveRenderDistance(), 8);
-        int pcx = ((int) Math.floor(c.x)) >> 4, pcz = ((int) Math.floor(c.z)) >> 4;
-        for (int cx = pcx - r; cx <= pcx + r; cx++) {
-            for (int cz = pcz - r; cz <= pcz + r; cz++) {
-                LevelChunk ch = lvl.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
-                if (ch == null) continue;
-                for (BlockEntity be : ch.getBlockEntities().values()) {
-                    // 멀리서 보이게 만든 것(신호기 빛줄기, 엔드 관문)은 건드리지 않음
-                    if (be instanceof BeaconBlockEntity || be instanceof TheEndGatewayBlockEntity) continue;
-                    BlockPos p = be.getBlockPos();
-                    building.add(new Target((Cullable) be, p.getX(), p.getY(), p.getZ(), p.getX() + 1, p.getY() + 1, p.getZ() + 1));
-                }
-            }
         }
         targets = building.toArray(new Target[0]);
         building.clear();
+        int r = Math.min(mc.options.getEffectiveRenderDistance(), 8);
+        int pcx = ((int) Math.floor(c.x)) >> 4, pcz = ((int) Math.floor(c.z)) >> 4;
+        if (lvl != beLevel || pcx != beChunkX || pcz != beChunkZ || r != beRadius || tickCounter - beTick >= BE_REFRESH_TICKS) {
+            for (int cx = pcx - r; cx <= pcx + r; cx++) {
+                for (int cz = pcz - r; cz <= pcz + r; cz++) {
+                    LevelChunk ch = lvl.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
+                    if (ch == null) continue;
+                    var bes = ch.getBlockEntities();
+                    if (bes.isEmpty()) continue;
+                    for (BlockEntity be : bes.values()) {
+                        // 멀리서 보이게 만든 것(신호기 빛줄기, 엔드 관문)은 건드리지 않음
+                        if (be instanceof BeaconBlockEntity || be instanceof TheEndGatewayBlockEntity) continue;
+                        BlockPos p = be.getBlockPos();
+                        building.add(new Target((Cullable) be, p.getX(), p.getY(), p.getZ(), p.getX() + 1, p.getY() + 1, p.getZ() + 1));
+                    }
+                }
+            }
+            beTargets = building.toArray(new Target[0]);
+            building.clear();
+            beLevel = lvl;
+            beTick = tickCounter;
+            beChunkX = pcx;
+            beChunkZ = pcz;
+            beRadius = r;
+        }
         listTick = tickCounter;
         level = lvl;
         if (thread == null) {
@@ -112,37 +133,45 @@ public final class Occlusion {
         }
     }
 
-    /** 몹·아이템·경험치·그림 등만. 플레이어·이름 붙은 몹(벽 너머 이름표)·보스·발광·내가 탄 것은 제외 */
-    private static boolean cullableEntity(Minecraft mc, Entity e) {
-        if (e == mc.getCameraEntity() || e == mc.player || e.isCurrentlyGlowing() || e.hasCustomName()) return false;
+    /** 틱마다 고르기: 몹·아이템·경험치·그림 등 종류만 봄 (플레이어·보스 제외) */
+    private static boolean cullableType(Entity e) {
         if (e instanceof Player || e instanceof EnderDragon || e instanceof WitherBoss) return false;
-        if (mc.player != null && (e.hasPassenger(mc.player) || mc.player.getVehicle() == e)) return false;
         return e instanceof LivingEntity || e instanceof ItemEntity || e instanceof ExperienceOrb || e instanceof HangingEntity;
+    }
+
+    /** 그릴 때 확인: 나 자신·이름 붙은 몹(벽 너머 이름표)·발광·내가 탄 것·나를 태운 것은 숨기지 않음 */
+    private static boolean cullableNow(Minecraft mc, Entity e) {
+        if (e == mc.getCameraEntity() || e == mc.player || e.isCurrentlyGlowing() || e.hasCustomName()) return false;
+        return mc.player == null || !(e.hasPassenger(mc.player) || mc.player.getVehicle() == e);
     }
 
     private static void loop() {
         Blocks blocks = new Blocks();
+        int lastPass = Integer.MIN_VALUE;
         while (running) {
-            long start = System.nanoTime();
+            // 카메라 위치·대상 목록은 틱마다(1초 20번) 바뀜 → 같은 틱 목록을 두 번 계산하지 않음 (CPU 코어 하나를 덜 잡아먹게)
+            int tick = listTick;
+            if (tick == lastPass) {
+                try {
+                    Thread.sleep(3);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                continue;
+            }
+            lastPass = tick;
             int hidden = 0;
             try {
-                Target[] ts = targets;
+                Target[] ts = targets, bs = beTargets;
                 ClientLevel lvl = level;
-                if (lvl != null && ts.length > 0) {
+                if (lvl != null && ts.length + bs.length > 0) {
                     blocks.reset(lvl);
-                    hidden = pass(blocks, ts);
+                    hidden = pass(blocks, ts) + pass(blocks, bs);
                 }
             } catch (Throwable ignored) {
                 // 다음 바퀴에 다시 계산
             }
             Stats.occluded = hidden;
-            long took = (System.nanoTime() - start) / 1_000_000L;
-            try {
-                // 1초에 최대 약 40번 (계산이 오래 걸리면 쉬는 시간을 줄임)
-                Thread.sleep(Math.max(4, 25 - took));
-            } catch (InterruptedException e) {
-                return;
-            }
         }
     }
 

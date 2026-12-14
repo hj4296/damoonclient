@@ -25,6 +25,8 @@
   "iridium.header.entity": "Entities",
   "iridium.option.modelface": "Skip Hidden Model Faces",
   "iridium.option.modelface.tooltip": "Mob, animal and chest model faces pointing away from the camera are never built. Only faces the GPU would discard anyway are skipped, so the picture is identical and FPS rises where there are many mobs.",
+  "iridium.option.tickfast": "Lighter Entity Ticks",
+  "iridium.option.tickfast.tooltip": "Skips per-tick mob and item work whose result is already known: the water/lava check is skipped where no fluid is nearby, and still entities skip the entity collision search. Results match vanilla, and stutter drops where there are many mobs. (Left to Lithium when it is installed)",
   "iridium.option.entity": "Hide Distant Entities",
   "iridium.option.entity.tooltip": "Mobs, animals, items and other entities beyond the distance are not rendered. Big FPS gains near mob farms and crowds. Projectiles, bosses and glowing entities are always rendered.",
   "iridium.option.entity.distance": "Entity Distance",
