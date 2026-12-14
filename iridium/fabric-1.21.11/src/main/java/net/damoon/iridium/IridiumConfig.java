@@ -32,6 +32,9 @@ public final class IridiumConfig {
     /** 벽·땅 뒤에 가려진 몹·아이템·상자 등은 그리지 않기 (따로 도는 스레드가 계산) */
     public boolean occlusionCulling = true;
 
+    /** 몹·상자 모델에서 카메라 반대쪽을 향한 면은 처음부터 만들지 않기 (그래픽 카드가 어차피 버리는 면만, 화면은 똑같음) */
+    public boolean entityFaceCulling = true;
+
     /** 먼 엔티티 숨기기 */
     public boolean entityCulling = true;
     public int entityDistance = 64;
@@ -111,5 +114,6 @@ public final class IridiumConfig {
     public boolean signTextCullingActive() { return enabled && signTextCulling; }
     public boolean particleLimitActive() { return enabled && particleLimit; }
     public boolean lightEventPollingActive() { return enabled && lightEventPolling; }
+    public boolean entityFaceCullingActive() { return enabled && entityFaceCulling; }
     public boolean unfocusedFpsActive() { return enabled && unfocusedFpsLimit && !Iridium.DYNAMIC_FPS_LOADED; }
 }

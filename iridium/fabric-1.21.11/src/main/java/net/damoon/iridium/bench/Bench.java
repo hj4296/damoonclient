@@ -494,7 +494,8 @@ public final class Bench {
             line("#   %s 반투명: 조각 %d개를 그리기 %d번으로 묶음 (먼 것부터)", LABEL,
                     net.damoon.iridium.terrain.RegionRenderer.lastTranslucentSections, net.damoon.iridium.terrain.RegionRenderer.lastTranslucentGroups);
         }
-        line("#   %s 빈 엔티티 윤곽선 합성 건너뜀: 지금까지 %d번", LABEL, net.damoon.iridium.render.OutlineTracker.skipped);
+        line("#   %s 빈 엔티티 윤곽선 합성 건너뜀: 지금까지 %d번 | 몹 모델 뒷면 건너뜀: 지금까지 면 %d개 / 쓴 면 %d개", LABEL, net.damoon.iridium.render.OutlineTracker.skipped,
+                net.damoon.iridium.render.ModelFaceCull.culledQuads, net.damoon.iridium.render.ModelFaceCull.keptQuads);
         if (step == Step.MEASURE && ENTITIES) {
             go(Step.SPAWN);
         } else {

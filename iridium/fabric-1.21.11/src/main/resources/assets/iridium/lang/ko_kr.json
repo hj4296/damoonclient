@@ -23,6 +23,8 @@
   "iridium.option.occlusion": "가려진 엔티티 숨기기",
   "iridium.option.occlusion.tooltip": "벽·땅 뒤에 완전히 가려진 몹·아이템·상자 등은 그리지 않습니다. 지형 가림 계산과 같은 프레임 결과로 정확히 거르고(지형 가림을 켰을 때), 따로 도는 스레드도 블록 사이를 살펴 더 걸러 줍니다. 이름표·발광·끈이 있는 것과 플레이어는 늘 그립니다.",
   "iridium.header.entity": "엔티티",
+  "iridium.option.modelface": "몹 모델 뒷면 건너뛰기",
+  "iridium.option.modelface.tooltip": "몹·동물·상자 모델에서 카메라 반대쪽을 향한 면은 처음부터 만들지 않습니다. 그래픽 카드가 어차피 버리는 면만 빼서 화면은 똑같고, 몹이 많은 곳에서 FPS가 오릅니다.",
   "iridium.option.entity": "먼 엔티티 숨기기",
   "iridium.option.entity.tooltip": "설정한 거리보다 먼 몹·동물·아이템 등은 그리지 않습니다. 몹 농장이나 사람이 많은 곳에서 FPS가 크게 오릅니다. 화살 같은 투사체, 보스, 발광 효과가 있는 엔티티는 항상 보입니다.",
   "iridium.option.entity.distance": "엔티티 거리",
