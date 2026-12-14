@@ -38,4 +38,4 @@
 - Lithium, FerriteCore, ImmediatelyFast, ModernFix, MoreCulling, EntityCulling, Dynamic FPS와 함께 자동 테스트를 돌려요
 
 ### 측정
-그래픽 카드가 약한 컴퓨터(렌더 거리 12) 기준 **Iridium 혼자 지형 14.5 FPS / 엔티티 13.6 FPS** — Sodium(11.4 / 10.9)보다 **+27% / +25%**, Sodium + 최적화 모드 묶음(11.3 / 10.8)보다 +28% / +26%, 바닐라(8.6 / 8.2)보다 +69% / +66%. 그래픽 카드가 빠른 컴퓨터에서는 Iridium + Sodium 조합이 가장 높았어요(2997 FPS, Sodium 혼자 2875 FPS).
+그래픽 카드가 약한 컴퓨터(렌더 거리 12) 기준 **Iridium 혼자 지형 13.3 FPS / 엔티티 12.0 FPS** — Sodium(10.9 / 10.3)보다 **+22% / +17%**, Sodium + 최적화 모드 묶음(10.4 / 9.9)보다 +28% / +21%, 바닐라(7.1 / 6.6)보다 +87% / +82%. 그래픽 카드가 빠른 컴퓨터(CPU 쪽 비용만 잰 값)에서도 Iridium 혼자가 지형 3890 FPS로 Sodium(3198)보다 +22%, 시야를 돌릴 때 2.2배, 엔티티 +13%예요.
