@@ -37,6 +37,9 @@ public class IridiumClientGameTest implements FabricClientGameTest {
         // 한국어, 엔티티 거리 150%, FPS 제한 없음 (렌더 거리는 월드에 들어간 뒤 10으로 올림)
         ctx.runOnClient(mc -> {
             mc.options.entityDistanceScaling().set(1.5);
+            // 메뉴·로딩 화면의 배경 흐림은 그래픽 카드 없는 기계(llvmpipe)에서 프레임마다 아주 비쌈. 테스트 도구는 월드를 여는 동안
+            // 게임 화면과 서버를 한 걸음씩 맞춰 돌려서, 화면이 느리면 서버가 계속 밀려 청크 준비가 멈춤 (GitHub에서 "Timeout loading world")
+            mc.options.menuBackgroundBlurriness().set(0);
             mc.options.framerateLimit().set(260);
             mc.options.enableVsync().set(false);
             mc.options.languageCode = "ko_kr";
