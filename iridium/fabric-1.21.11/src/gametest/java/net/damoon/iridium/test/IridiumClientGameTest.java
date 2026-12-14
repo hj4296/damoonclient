@@ -3,6 +3,7 @@ package net.damoon.iridium.test;
 import net.damoon.iridium.IridiumConfig;
 import net.damoon.iridium.Stats;
 import net.damoon.iridium.screen.IridiumScreen;
+import net.damoon.iridium.tick.TickCull;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -162,7 +163,32 @@ public class IridiumClientGameTest implements FabricClientGameTest {
             ctx.waitTicks(10);
             check(ctx.computeOnClient(mc -> inWater(mc, "iridium-dry")) == Boolean.FALSE, "물을 빼면 다시 물에 없어야 함");
 
-            // 5) 월드 안에서 설정 화면 (실시간 통계 줄)
+            // 5) 안 보이는 몹 틱 줄이기: 카메라 뒤(서쪽) 소는 틱을 가볍게 돌지만, 서버가 옮긴 자리로는 따라오고 보이면 바로 원래대로
+            boolean ecLoaded = net.damoon.iridium.cull.Occlusion.YIELD;
+            server.runCommand("summon cow -12.5 -60 0.5 {NoAI:1b,Silent:1b,CustomName:\"iridium-behind\"}");
+            ctx.waitTicks(60);
+            long light0 = ctx.computeOnClient(mc -> TickCull.skipped);
+            ctx.waitTicks(20);
+            long light1 = ctx.computeOnClient(mc -> TickCull.skipped);
+            log("가볍게 돈 엔티티 틱: 20틱 동안 %d번", light1 - light0);
+            if (ecLoaded) check(light1 == light0, "EntityCulling이 있으면 틱 줄이기는 그쪽에 맡겨야 함");
+            else check(light1 - light0 >= 10, "카메라 뒤 소는 틱을 가볍게 돌아야 함");
+            check(ctx.computeOnClient(mc -> recentlyDrawn(mc, "iridium-dry")) == Boolean.TRUE, "앞에 보이는 소는 그린 것으로 표시돼야 함");
+            server.runCommand("tp @e[name=iridium-behind] -14.5 -60 3.5");
+            ctx.waitTicks(20);
+            check(ctx.computeOnClient(mc -> near(mc, "iridium-behind", -14.5, -60, 3.5)) == Boolean.TRUE, "카메라 뒤 소도 서버가 옮긴 자리로 따라와야 함");
+            server.runCommand("setblock -15 -60 3 water");
+            ctx.waitTicks(10);
+            // 뒤돌아보면 보이게 되어 원래 틱으로 돌아가고 물 판정도 맞아야 함
+            ctx.runOnClient(mc -> turn(mc, 90f));
+            ctx.waitTicks(10);
+            check(ctx.computeOnClient(mc -> recentlyDrawn(mc, "iridium-behind")) == Boolean.TRUE, "돌아보면 뒤에 있던 소를 그려야 함");
+            check(ctx.computeOnClient(mc -> inWater(mc, "iridium-behind")) == Boolean.TRUE, "돌아본 뒤에는 물에 있는 것으로 바로 맞아야 함");
+            server.runCommand("fill -20 -60 -3 -10 -59 9 air replace water");
+            ctx.runOnClient(mc -> turn(mc, -90f));
+            ctx.waitTicks(10);
+
+            // 6) 월드 안에서 설정 화면 (실시간 통계 줄)
             ctx.waitTicks(40);
             ctx.setScreen(() -> new IridiumScreen(null));
             ctx.waitTicks(10);
@@ -204,6 +230,34 @@ public class IridiumClientGameTest implements FabricClientGameTest {
         server.runCommand("particle minecraft:flame 15 -58 0 3 2 3 0 20000 force");
         ctx.waitTicks(3);
         return ctx.computeOnClient(mc -> Integer.parseInt(mc.particleEngine.countParticles()));
+    }
+
+    /** 플레이어가 고개를 돌리듯 클라이언트에서 시점만 돌림 (서버 순간이동 없이) */
+    private static void turn(Minecraft mc, float yaw) {
+        mc.player.setYRot(yaw);
+        mc.player.setYHeadRot(yaw);
+        mc.player.yRotO = yaw;
+        mc.player.setXRot(0f);
+        mc.player.xRotO = 0f;
+    }
+
+    /** 이름으로 찾은 클라이언트 엔티티가 최근 3프레임 안에 그려졌는지 (못 찾으면 null) */
+    private static Boolean recentlyDrawn(Minecraft mc, String name) {
+        net.minecraft.world.entity.Entity e = find(mc, name);
+        return e == null ? null : TickCull.frame - ((net.damoon.iridium.cull.Drawn) e).iridium$drawnFrame() <= 2;
+    }
+
+    /** 이름으로 찾은 클라이언트 엔티티가 그 자리(0.05칸 안)에 있는지 */
+    private static Boolean near(Minecraft mc, String name, double x, double y, double z) {
+        net.minecraft.world.entity.Entity e = find(mc, name);
+        return e == null ? null : e.position().distanceToSqr(x, y, z) < 0.05 * 0.05;
+    }
+
+    private static net.minecraft.world.entity.Entity find(Minecraft mc, String name) {
+        for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+            if (e.hasCustomName() && name.equals(e.getCustomName().getString())) return e;
+        }
+        return null;
     }
 
     /** 이름으로 찾은 클라이언트 엔티티가 물에 있는지 (못 찾으면 null) */

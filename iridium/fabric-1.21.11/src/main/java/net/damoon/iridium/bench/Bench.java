@@ -64,6 +64,8 @@ public final class Bench {
     /** 번갈아 재기에서 그 프레임이 켬 쪽이었는지 */
     private static final boolean[] FRAME_ON = new boolean[1 << 21];
     private static int frameCount, tickTotal;
+    /** 장면 시작 때의 "가볍게 돈 엔티티 틱" 누적 수 */
+    private static long lightTicks0;
 
     // ---- 프레임 안 시간 나눠 보기 (렌더 스레드) ----
     public static final int T_LEVEL = 0, T_SWAP = 1, T_OPAQUE = 2, T_TRANSLUCENT = 3, T_OCC = 4, T_TRIPWIRE = 5, T_PREP = 6, T_COLLECT = 7, T_FINISH = 8;
@@ -321,6 +323,7 @@ public final class Bench {
         tickFrameMs[0] = tickFrameMs[1] = 0;
         tickFrameN[0] = tickFrameN[1] = 0;
         tickNs[0] = tickNs[1] = tickN[0] = tickN[1] = 0;
+        lightTicks0 = net.damoon.iridium.tick.TickCull.skipped;
         for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) {
             abTickFrameMs[a][b] = 0;
             abTickFrameN[a][b] = 0;
@@ -511,9 +514,10 @@ public final class Bench {
             tickSlow.sort((a, b) -> Double.compare(Math.abs(b), Math.abs(a)));
             int slow = Math.max(1, tickSlow.size() / 100), slowTicked = 0;
             for (int i = 0; i < slow; i++) if (tickSlow.get(i) < 0) slowTicked++;
-            line("#   %s 끊김 나눔: 틱 있는 프레임 %.3f ms (%d개), 틱 없는 프레임 %.3f ms (%d개) | 느린 1%% 프레임 중 틱 있던 것 %d%% | GC %d번 %d ms | 게임 틱 한 번 %.3f ms%s", LABEL,
+            line("#   %s 끊김 나눔: 틱 있는 프레임 %.3f ms (%d개), 틱 없는 프레임 %.3f ms (%d개) | 느린 1%% 프레임 중 틱 있던 것 %d%% | GC %d번 %d ms | 게임 틱 한 번 %.3f ms | 가볍게 돈 엔티티 틱 %.1f개/틱%s", LABEL,
                     tickFrameMs[1] / Math.max(1, tickFrameN[1]), tickFrameN[1], tickFrameMs[0] / Math.max(1, tickFrameN[0]), tickFrameN[0],
                     100 * slowTicked / slow, gcCount() - gcCount0, gcMs() - gcMs0, (tickNs[0] + tickNs[1]) / 1e6 / Math.max(1, tickN[0] + tickN[1]),
+                    (double) (net.damoon.iridium.tick.TickCull.skipped - lightTicks0) / Math.max(1, tickN[0] + tickN[1]),
                     AB != null ? String.format(Locale.ROOT, " (끔 %.3f ms / 켬 %.3f ms) | 틱 있는 프레임 끔 %.3f / 켬 %.3f ms, 틱 없는 프레임 끔 %.3f / 켬 %.3f ms",
                             tickNs[0] / 1e6 / Math.max(1, tickN[0]), tickNs[1] / 1e6 / Math.max(1, tickN[1]),
                             abTickFrameMs[0][1] / Math.max(1, abTickFrameN[0][1]), abTickFrameMs[1][1] / Math.max(1, abTickFrameN[1][1]),

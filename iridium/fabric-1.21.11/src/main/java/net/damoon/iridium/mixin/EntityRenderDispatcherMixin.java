@@ -1,6 +1,7 @@
 package net.damoon.iridium.mixin;
 
 import net.damoon.iridium.Culling;
+import net.damoon.iridium.tick.TickCull;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.Entity;
@@ -16,5 +17,12 @@ public abstract class EntityRenderDispatcherMixin {
     private <E extends Entity> void iridium$distanceCull(E entity, Frustum frustum, double camX, double camY, double camZ,
                                                          CallbackInfoReturnable<Boolean> cir) {
         if (Culling.shouldCullEntity(entity, camX, camY, camZ)) cir.setReturnValue(false);
+    }
+
+    /** 그리기로 한 엔티티는 이번 프레임에 보였다고 표시 (안 보이는 엔티티 틱 줄이기용) */
+    @Inject(method = "shouldRender", at = @At("RETURN"))
+    private <E extends Entity> void iridium$markDrawn(E entity, Frustum frustum, double camX, double camY, double camZ,
+                                                     CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ()) TickCull.markDrawn(entity);
     }
 }

@@ -55,7 +55,9 @@ Iridium은 **그려도 화면에 한 점도 안 나오는 것**을 찾아서 그
 
 **지형**
 - **안 보이는 면 건너뛰기** — 카메라 반대쪽을 향한 블록 면은 방향별로 통째로 건너뜀
-- **지형 묶어 그리기** — 조각 256개를 버퍼 하나에 모아 구역마다 그리기 명령 한 번
+- **지형 묶어 그리기** — 256x512x256 블록 구역을 버퍼 하나에 모아 구역마다 그리기 명령 한 번, OpenGL 명령을 직접 보냄
+- **물·유리 묶어 그리기** — 반투명 층도 먼 것부터 순서를 지키며 묶어서 그림
+- **카메라가 움직일 때 가벼운 가림 계산** — 시야를 돌리는 동안 비용이 이득보다 크면 가림 계산을 건너뜀
 - **그릴 목록 빨리 만들기** — 매 프레임 지형 그리기 목록을 바닐라보다 가볍게 한 번에 만듦
 - **가려진 지형 숨기기 (자동)** — CPU의 작은 깊이 버퍼로 산·땅 뒤에 완전히 가려진 지형·물을 거름. 이 컴퓨터에서 실제로 더 빠른지 몇 초마다 켜고 끈 시간을 재서, 빠를 때만 켭니다. 카메라가 멈춰 있으면 지난 계산을 다시 씁니다
 - **나뭇잎 안쪽 면 건너뛰기** — 나무 속 깊이 묻힌 잎 면은 만들지 않음
@@ -63,6 +65,10 @@ Iridium은 **그려도 화면에 한 점도 안 나오는 것**을 찾아서 그
 
 **엔티티**
 - **가려진 엔티티 숨기기** — 벽·땅 뒤의 몹·아이템·상자를 같은 프레임에 정확히 거름
+- **몹 모델 뒷면 건너뛰기** — 카메라 반대쪽을 향한 몹·상자 모델 면은 만들지 않음 (화면 같음)
+- **빈 윤곽선 합성 건너뛰기** — 발광 엔티티가 없을 때 화면 전체 윤곽선 합성을 건너뜀
+- **엔티티 틱 가볍게** — 물·용암이 없는 곳의 잠김 검사, 움직이지 않는 엔티티의 충돌 찾기, 닫힌 상자의 뚜껑 틱을 건너뜀 (결과 같음, 몹이 많은 곳의 끊김 감소)
+- **안 보이는 몹 틱 줄이기** — 화면에 안 그려진 가만히 있는 몹·아이템은 보일 때만 필요한 계산을 건너뜀. 보이면 바로 원래대로 (소리 내는 몹·보스·움직이는 몹은 그대로)
 - **먼 엔티티·블록 엔티티·표지판 글자 숨기기** (거리 조절 가능, 플레이어·투사체·보스는 항상 표시)
 - **파티클 개수 제한**, **창 비활성 시 FPS 제한**
 
@@ -113,7 +119,9 @@ Measured on the same PC (4 CPU cores), same world, same spot, render distance 12
 
 **Terrain**
 - **Back-face skipping** — block faces pointing away from the camera are skipped per direction group
-- **Region batching** — 256 chunk sections share one buffer and are drawn with one multi-draw call per region
+- **Region batching** — terrain in 256x512x256-block regions shares one buffer and is drawn with one multi-draw call per region, issued directly to OpenGL
+- **Water and glass batching** — the translucent layer is batched too, keeping the far-to-near order
+- **Cheap occlusion while turning** — while the camera keeps moving, the occlusion pass is skipped when it would cost more than it saves
 - **Faster draw list** — the per-frame terrain draw list is built in one lighter pass than vanilla
 - **Occlusion culling (automatic)** — a small CPU depth buffer removes terrain and water completely hidden behind hills and ground. Iridium times frames with it on and off every so often and keeps it on only when it is faster on your PC; a still camera reuses the last result
 - **Inner leaf culling** — leaf faces buried deep inside trees are not built
@@ -121,6 +129,10 @@ Measured on the same PC (4 CPU cores), same world, same spot, render distance 12
 
 **Entities**
 - **Hidden entity culling** — mobs, items and chests behind walls are removed exactly, in the same frame
+- **Model back-face skipping** — mob and chest model faces pointing away from the camera are never built (same picture)
+- **Empty outline pass skipping** — the full-screen glowing-outline blend is skipped when no outline was drawn
+- **Lighter entity ticks** — the water/lava check is skipped where no fluid is nearby, still entities skip the collision search, and closed chests skip their lid tick (same result, less stutter with many mobs)
+- **Skip hidden mob ticks** — still mobs and items that were not drawn skip work that only matters on screen, and go back to normal as soon as they are seen (mobs that make sounds, bosses and moving mobs are left alone)
 - **Far entity / block entity / sign text culling** (adjustable; players, projectiles and bosses are always shown)
 - **Particle limit**, **FPS limit while the window is unfocused**
 
