@@ -466,7 +466,7 @@ public class BeatGameTask extends Task {
         // 밤엔 땅 위 일(나무·사냥) 대신 땅속에서 철을 캠 — 밤 시간을 놀리지 않음 (굴 속은 밤낮이 같음)
         if (BedTask.dark(l) && l.dimension() == Level.OVERWORLD && tier >= 2 && foodCount(p) >= 2 && sub == null && !cool(bot, "nightiron")) {
             int ironNight = Inv.count(p, Items.IRON_INGOT) + Inv.count(p, Items.RAW_IRON) + ironInGear(p);
-            if (ironNight < IRON_TARGET) {
+            if (ironNight < ironGoal(p)) {
                 stage = "밤 — 땅속에서 철 캐기 (" + ironNight + "/" + IRON_TARGET + ")";
                 return mineDeep(bot, "iron", st -> st.is(Blocks.IRON_ORE) || st.is(Blocks.DEEPSLATE_IRON_ORE), is(Items.RAW_IRON),
                         Inv.count(p, Items.RAW_IRON) + (IRON_TARGET - ironNight), 16);
@@ -603,7 +603,7 @@ public class BeatGameTask extends Task {
         // ---- 4. 석탄 ----
         // 한 번 캐기 시작하면 10개까지 (5개 밑으로 떨어질 때마다 1개씩만 캐고 오가던 문제)
         int coalNow = Inv.count(p, Items.COAL) + Inv.count(p, Items.CHARCOAL);
-        if (coalNow < 5) coalLatch = true;
+        if (coalNow < (SPEEDRUN && worn(p, Items.IRON_CHESTPLATE) ? 2 : 5)) coalLatch = true;
         if (coalNow >= 10) coalLatch = false;
         if (coalLatch && !cool(bot, "coal")) {
             stage = "4. 석탄 캐기";
@@ -619,7 +619,7 @@ public class BeatGameTask extends Task {
         }
         // ---- 5. 철 ----
         int ironHave = Inv.count(p, Items.IRON_INGOT) + Inv.count(p, Items.RAW_IRON) + ironInGear(p);
-        if (ironHave < IRON_TARGET) {
+        if (ironHave < ironGoal(p)) {
             stage = "5. 철 캐기 (" + ironHave + "/" + IRON_TARGET + ")";
             return mineDeep(bot, "iron", st -> st.is(Blocks.IRON_ORE) || st.is(Blocks.DEEPSLATE_IRON_ORE), is(Items.RAW_IRON),
                     Inv.count(p, Items.RAW_IRON) + (IRON_TARGET - ironHave), 16);
@@ -704,7 +704,7 @@ public class BeatGameTask extends Task {
                 if (gold < 5) {
                     stage = "7. 금 캐기 (" + gold + "/5) — 피글린이 공격하지 않게";
                     S r = mineDeep(bot, "gold", st -> st.is(Blocks.GOLD_ORE) || st.is(Blocks.DEEPSLATE_GOLD_ORE), is(Items.RAW_GOLD), Inv.count(p, Items.RAW_GOLD) + 5 - gold, -16);
-                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? 2 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
+                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? gold > 0 ? 4 : 2 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
                     return r;
                 }
                 if (Inv.count(p, Items.RAW_GOLD) > 0) {
@@ -1006,7 +1006,7 @@ public class BeatGameTask extends Task {
             int top = l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, wf.getX(), wf.getZ());
             if (surfaceTrip(bot, wf, top, underground(l, wf, top))) { detail = "물을 찾아 땅 위로"; return S.RUNNING; }
             if (net.damoon.bot.Scan.nearest(l, wf, 4, wf.getY() - 24, wf.getY() + 24, st -> st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && st.getFluidState().isSource(),
-                    b -> l.getBlockState(b.above()).isAir()) != null) cooldown.remove("water7");
+                    b -> l.getBlockState(b.above()).isAir() && !WaterTask.isBad(b)) != null) cooldown.remove("water7");
             return explore(bot, "물");
         }
         if (bot.ticks % 20 == 0 || poolAt == null) poolAt = LavaPortalTask.pool(l, PathExec.feet(p), null);
@@ -1242,6 +1242,12 @@ public class BeatGameTask extends Task {
     private static boolean worn(LocalPlayer p, Item g) {
         for (ItemStack s : p.getArmorSlots()) if (s.is(g)) return true;
         return false;
+    }
+
+    /** 철 장비를 다 입은 뒤엔 1~2개 모자란다고 다시 캐러 가지 않음 */
+    private static int ironGoal(LocalPlayer p) {
+        boolean geared = SPEEDRUN && worn(p, Items.IRON_CHESTPLATE) && (Inv.has(p, Items.IRON_PICKAXE) || Inv.has(p, Items.DIAMOND_PICKAXE)) && Inv.has(p, Items.IRON_SWORD);
+        return geared ? IRON_TARGET - 6 : IRON_TARGET;
     }
 
     private static int ironInGear(LocalPlayer p) {

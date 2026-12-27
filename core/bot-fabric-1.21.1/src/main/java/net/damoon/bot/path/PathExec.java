@@ -145,8 +145,8 @@ public final class PathExec {
                 }
             }
             case DIG_DOWN -> {
-                // 바닥은 위에서 캤음 — 떨어지는 중
-                c.look(p.getYRot(), 90f);
+                // 바닥은 위에서 캤음 — 떨어지는 중. 옆 블록에 걸쳐 있으면 가운데로 옮겨 떨어짐
+                if (p.onGround() && hdist(p, from) > 0.12) center(bot, from); else c.look(p.getYRot(), 90f);
             }
             case BRIDGE -> {
                 // 닌자 브릿지: 가는 방향 반대를 보고 아래를 내려다보며 뒷걸음질, 가장자리에서만 웅크려 블록을 깖
@@ -277,7 +277,7 @@ public final class PathExec {
         float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90f;
         c.look(yaw, to.y < p.getY() - 0.5 ? 25f : 10f);
         float diff = Math.abs(Mth.wrapDegrees(yaw - p.getYRot()));
-        if (hd > 0.12 && (diff < 50 || hd < 0.5)) c.fwd = true;
+        if (hd > (to.move == Move.DESCEND ? 0.04 : 0.12) && (diff < 50 || hd < 0.5)) c.fwd = true;
         boolean straight = to.move == Move.WALK || to.move == Move.DIAG;
         if (allowSprint && straight && diff < 10 && p.getFoodData().getFoodLevel() > 6 && i + 4 < path.size()) {
             boolean ahead = true;
@@ -290,9 +290,11 @@ public final class PathExec {
         }
         if (to.move == Move.DESCEND) {
             // 착지 칸 안에 들어왔으면 앞으로 그만 감
-            if (hd < 0.35) c.fwd = false;
+            // (아직 윗칸 모서리에 걸쳐 서 있으면 떨어질 때까지 가운데로 더 감 — 여기서 멈춰 끼이던 문제)
+            boolean ledge = p.onGround() && p.getY() > to.y + 0.4;
+            if (hd < (ledge ? 0.04 : 0.35)) c.fwd = false;
             c.sprint = false;
-            if (p.isSprinting()) c.fwd = hd > 0.6;
+            if (p.isSprinting() && !ledge) c.fwd = hd > 0.6;
         }
         if (to.move == Move.ASCEND && (p.onGround() || p.isInWater()) && (hd < 1.25 || p.horizontalCollision)) c.jump = true;
         if (p.isInWater() && to.y <= Math.floor(p.getY()) && p.getY() > to.y + 0.2 && (p.horizontalCollision || to.y < Math.floor(p.getY()))) {

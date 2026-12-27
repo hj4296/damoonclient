@@ -19,7 +19,12 @@ import java.util.Set;
 
 /** 빈 양동이에 물 담기 (엔드에서 떨어질 때 물 낙법용) */
 public class WaterTask extends Task {
-    private final Set<Long> bad = new HashSet<>();
+    /** 못 뜨는 물 (다시 시작해도 기억, 3분 뒤 잊음) */
+    private static final Set<Long> bad = new HashSet<>();
+    private static int badSince;
+
+    public static boolean isBad(BlockPos b) { return bad.contains(b.asLong()); }
+
     private int tries, wait, ticks;
     private String detail = "";
 
@@ -33,6 +38,7 @@ public class WaterTask extends Task {
         if (Inv.has(p, Items.WATER_BUCKET)) return S.DONE;
         if (!Inv.has(p, Items.BUCKET) || ++ticks > 20 * 60 * 3) return S.FAILED;
         if (wait > 0) { wait--; return S.RUNNING; }
+        if (bot.ticks < badSince || bot.ticks - badSince > 20 * 180) { bad.clear(); badSince = bot.ticks; }
         detail = "물 뜨러 가는 중";
         BlockPos src = Scan.nearest(l, PathExec.feet(p), 4, p.getBlockY() - 24, p.getBlockY() + 40,
                 s -> s.getFluidState().is(FluidTags.WATER) && s.getFluidState().isSource(),
