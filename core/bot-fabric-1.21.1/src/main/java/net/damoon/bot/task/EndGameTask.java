@@ -176,7 +176,15 @@ public class EndGameTask extends Task {
         List<EndCrystal> open = new ArrayList<>();
         for (EndCrystal c : crystals) if (!caged(l, c)) open.add(c);
         boolean canShoot = Inv.has(p, Items.BOW) && Inv.count(p, Items.ARROW) > 0 && !open.isEmpty();
-        if (canShoot && net.damoon.bot.BedBomb.beds(p) >= 3) { bot.reflex.bedReady = false; return crystals(bot, p, l, open); }
+        boolean beds = net.damoon.bot.BedBomb.beds(p) >= 3;
+        if (canShoot && beds) { bot.reflex.bedReady = false; return crystals(bot, p, l, open); }
+        // 철창 크리스탈 2개도 드래곤이 앉기 전에 없앰 (살아 있으면 앉을 때마다 체력을 다 채움). 드래곤이 앉으면 폭격이 먼저
+        if (beds && open.isEmpty() && (towerCrystal != -1 || Inv.has(p, Items.BOW) && Inv.count(p, Items.ARROW) > 1
+                && dragon != null && !net.damoon.bot.BedBomb.near(dragon) && !dragon.getPhaseManager().getCurrentPhase().isSitting())) {
+            List<EndCrystal> cages = new ArrayList<>();
+            for (EndCrystal c : crystals) if (c.getId() == towerCrystal || bot.ticks >= skipUntil.getOrDefault(c.getId(), 0)) cages.add(c);
+            if (!cages.isEmpty() || towerCrystal != -1) { bot.reflex.bedReady = false; bot.reflex.building = false; return crystals(bot, p, l, cages); }
+        }
         if (dragon != null && (bombing || net.damoon.bot.BedBomb.beds(p) >= 3) && net.damoon.bot.BedBomb.beds(p) > 0) {
             bombing = true;
             boolean on = bed.tick(bot, dragon);

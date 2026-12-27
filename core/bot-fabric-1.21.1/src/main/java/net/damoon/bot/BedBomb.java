@@ -84,6 +84,11 @@ public final class BedBomb {
             if (c < bc) { bc = c; best = q; bs = new BlockPos(hx + q.getStepX() * 3, y, hz + q.getStepZ() * 3); }
         }
         if (best == null || bs.equals(stand)) return false;
+        // 확실히 나아질 때만 옮김 (비스듬한 머리 옆에서 두 자리를 왔다 갔다 하던 문제)
+        double now = headDist(d, stand.relative(dir.getOpposite(), 3)), then = headDist(d, bs.relative(best.getOpposite(), 3));
+        double gap = (stand.getX() + 0.5 - d.head.getX()) * dir.getStepX() + (stand.getZ() + 0.5 - d.head.getZ()) * dir.getStepZ();
+        if (now <= 3.3 && gap >= 1.8 && now - then < 0.8) return false;
+        if (now > 3.3 && now - then < 0.3) return false;
         dir = best;
         stand = bs;
         return true;
@@ -173,7 +178,7 @@ public final class BedBomb {
         bot.reflex.building = true;
         double hd = headDist(d, headPos);
         boolean placed = l.getBlockState(foot).getBlock() instanceof BedBlock;
-        double limit = sit ? 3.4 : ph == EnderDragonPhase.TAKEOFF ? 6.5 : 4.6;
+        double limit = sit ? 3.4 : ph == EnderDragonPhase.TAKEOFF ? 6.5 : 4.0;
         boolean go = near && hd < limit && (sit || bot.ticks - boom > 30 || ph == EnderDragonPhase.TAKEOFF);
         info = hp + String.format(" — 머리가 오기를 기다림 (%.1f칸)", hd);
         bot.reflex.building = go || placed;
