@@ -258,9 +258,11 @@ public final class Reflex {
             if (eating) { eating = false; bot.ctl.use = false; }
             Act.stopDig(bot);
             bot.nav.stop();
+            // 네더에선 물이 증발 → 엔더 진주가 있으면 바로 던져 나감 (가장 빠름)
+            if ((p.level().dimensionType().ultraWarm() || lavaTicks > 30) && Pearl.tick(bot)) return true;
             var l = bot.level();
             net.minecraft.core.BlockPos f = p.blockPosition();
-            if (Inv.has(p, Items.WATER_BUCKET) && lavaTicks < 30) {
+            if (Inv.has(p, Items.WATER_BUCKET) && lavaTicks < 30 && !l.dimensionType().ultraWarm()) {
                 Inv.select(p, Inv.is(Items.WATER_BUCKET));
                 bot.ctl.look(p.getYRot(), 90f);
                 bot.ctl.speed = 90f;
@@ -271,7 +273,7 @@ public final class Reflex {
             }
             net.minecraft.core.BlockPos out = null;
             double od = 1e9;
-            for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(f.offset(-4, -1, -4), f.offset(4, 2, 4))) {
+            for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(f.offset(-7, -1, -7), f.offset(7, 2, 7))) {
                 var fl = l.getBlockState(q.below());
                 if (fl.getCollisionShape(l, q.below()).isEmpty() || BlockUtil.isLava(fl) || BlockUtil.hurts(fl)) continue;
                 if (BlockUtil.isLava(l.getBlockState(q)) || BlockUtil.isLava(l.getBlockState(q.above()))) continue;

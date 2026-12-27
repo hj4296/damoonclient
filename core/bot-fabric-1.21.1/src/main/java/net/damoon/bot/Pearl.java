@@ -107,6 +107,19 @@ public final class Pearl {
         return n;
     }
 
+    /** 그 기둥의 땅 높이. 네더는 천장(기반암)이 맨 위라 높이맵을 못 씀 → 내 높이 근처에서 위가 트인 바닥을 찾음 */
+    private static int groundY(ClientLevel l, LocalPlayer p, int x, int z) {
+        if (!l.dimensionType().hasCeiling()) return l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+        int py = p.getBlockY();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int y = py + 5; y > py - 24 && y > l.getMinBuildHeight() + 1; y--) {
+            var s = l.getBlockState(m.set(x, y, z));
+            if (s.getCollisionShape(l, m).isEmpty()) { if (y < py && BlockUtil.isLava(s)) return l.getMinBuildHeight(); continue; }
+            if (l.getBlockState(m.set(x, y + 1, z)).isAir() && l.getBlockState(m.set(x, y + 2, z)).isAir()) return y;
+        }
+        return l.getMinBuildHeight();
+    }
+
     /** 착지 후보들 (점수 좋은 순) */
     public static java.util.List<BlockPos> safeSpots(ClientLevel l, LocalPlayer p, int minR, int maxR, Vec3 prefer) {
         java.util.List<double[]> sc = new java.util.ArrayList<>();
@@ -115,7 +128,7 @@ public final class Pearl {
                 double ang = a * Math.PI * 2 / 24;
                 int x = (int) Math.floor(p.getX() + Math.cos(ang) * r), z = (int) Math.floor(p.getZ() + Math.sin(ang) * r);
                 if (!l.hasChunk(x >> 4, z >> 4)) continue;
-                int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+                int y = groundY(l, p, x, z);
                 if (y < l.getMinBuildHeight() + 2 || y > p.getY() + 6) continue;
                 BlockPos fl = new BlockPos(x, y, z);
                 var fs = l.getBlockState(fl);
@@ -141,7 +154,7 @@ public final class Pearl {
                 double ang = a * Math.PI * 2 / 24;
                 int x = (int) Math.floor(p.getX() + Math.cos(ang) * r), z = (int) Math.floor(p.getZ() + Math.sin(ang) * r);
                 if (!l.hasChunk(x >> 4, z >> 4)) continue;
-                int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+                int y = groundY(l, p, x, z);
                 if (y < l.getMinBuildHeight() + 2 || y > p.getY() + 6) continue;
                 BlockPos fl = new BlockPos(x, y, z);
                 var fs = l.getBlockState(fl);
