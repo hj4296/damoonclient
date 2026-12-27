@@ -1047,6 +1047,11 @@ public final class Reflex {
     /** 나를 보고 활을 당기는 스켈레톤류 / 쇠뇌를 장전 중이거나 장전해 둔 약탈자 (16칸 안, 보임). 가장 가까운 것 */
     private int aimId = -1, aimSince, aimLast;
 
+    static boolean wearsGold(LocalPlayer p) {
+        for (net.minecraft.world.item.ItemStack st : p.getInventory().armor) if (st.getItem() instanceof net.minecraft.world.item.ArmorItem a && a.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) return true;
+        return false;
+    }
+
     private LivingEntity aimingAtMe(LocalPlayer p) {
         LivingEntity best = null;
         double bd = 16;
@@ -1057,6 +1062,9 @@ public final class Reflex {
                 drawing = sk.isUsingItem() && sk.getUseItem().getItem() instanceof net.minecraft.world.item.BowItem;
             else if (e instanceof net.minecraft.world.entity.monster.Pillager pl)
                 drawing = pl.isChargingCrossbow() || net.minecraft.world.item.CrossbowItem.isCharged(pl.getMainHandItem());
+            else if (e instanceof net.minecraft.world.entity.monster.piglin.Piglin pg)
+                // 쇠뇌 피글린 (금을 안 걸쳤을 때만 적). 장전을 시작하면 미리 막음 — 화살은 5칸에서 2틱이면 닿음
+                drawing = pg.isHolding(Items.CROSSBOW) && !net.damoon.bot.Reflex.wearsGold(p) && (pg.isUsingItem() || net.minecraft.world.item.CrossbowItem.isCharged(pg.getMainHandItem()));
             else if (e instanceof net.minecraft.world.entity.monster.Drowned dr)
                 // 삼지창 든 드라운드는 던지기 자세(아이템 사용) 동안 계속 던짐. 15초 넘게 막기만 하면 30초 무시 (물속에 있어 못 잡을 때 멈춤 방지)
                 drawing = dr.isUsingItem() && dr.getMainHandItem().is(Items.TRIDENT) && bot.ticks >= ignoreUntil.getOrDefault(-dr.getId() - 1, 0);

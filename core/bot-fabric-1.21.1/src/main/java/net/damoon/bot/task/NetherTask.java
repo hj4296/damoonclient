@@ -93,7 +93,10 @@ public class NetherTask extends Task {
         }
         // 먹을 게 하나도 없고 체력이 저절로 안 차면 (배고픔 17 이하) 오버월드로 돌아가 사냥해 옴
         // 음식이 3개 이하로 줄면 다 떨어지기 전에 (싸우는 동안 금방 줄어듦) 돌아가서 채워 옴
-        if (BeatGameTask.foodCount(p) <= 3 || foodTrip && BeatGameTask.foodCount(p) < 8) {
+        // (스피드런: 음식이 다 떨어지고 정말 배고프거나, 체력이 낮은데 안 찰 때만. 배고픔 8이면 아직 달리고 싸울 수 있어 몇 분은 더 일함)
+        int fl = p.getFoodData().getFoodLevel();
+        boolean starving = BeatGameTask.foodCount(p) == 0 && (fl <= 8 || fl < 18 && p.getHealth() < 9);
+        if (starving || foodTrip && BeatGameTask.foodCount(p) < 8) {
             if (!foodTrip) { foodTrip = true; bot.log("먹을 게 없음 → 포털로 돌아가 오버월드에서 음식을 구해 옴"); }
             bot.reflex.camp = false;
             bot.reflex.building = false;

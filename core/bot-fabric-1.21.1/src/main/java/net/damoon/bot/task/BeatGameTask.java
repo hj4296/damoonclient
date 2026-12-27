@@ -589,7 +589,7 @@ public class BeatGameTask extends Task {
         // ---- 3. 음식 ----
         int food = foodCount(p);
         int raw = Inv.count(p, rawMeat());
-        if (food < 6 && !cool(bot, "hunt")) {
+        if (food < (SPEEDRUN && !bot.pastNether ? 9 : 6) && !cool(bot, "hunt")) {
             stage = "3. 사냥";
             if (hunterFood == null) hunterFood = new Hunter(Hunter.foodAnimals(), s -> s.has(net.minecraft.core.component.DataComponents.FOOD) || s.is(Items.LEATHER) || s.is(Items.FEATHER) || s.is(Items.WHITE_WOOL));
             Hunter.R r = hunterFood.tick(bot);
@@ -805,7 +805,7 @@ public class BeatGameTask extends Task {
             // 네더에 들어가기 전 음식을 넉넉히 (네더엔 먹을 게 거의 없음) — 포털을 짓기 전에 (짓자마자 들어가 버리므로)
             // (못 채워 쉬는 중이어도 8개 밑이면 무조건 더 구함 — 3개로 들어가면 네더에서 바로 '먹을 게 없음'으로 돌아나와 포털을 오가던 문제)
             // (스피드런: 5개면 떠나되, 바로 옆에 동물이 보이면 넉넉히 챙김)
-            boolean shortFood = SPEEDRUN ? foodCount(p) < 5 || foodCount(p) < 10 && animalNear(p, l) : foodCount(p) < NETHER_FOOD && !cool(bot, "netherfood") || foodCount(p) < 8;
+            boolean shortFood = SPEEDRUN ? foodCount(p) < 8 || foodCount(p) < 14 && animalNear(p, l) : foodCount(p) < NETHER_FOOD && !cool(bot, "netherfood") || foodCount(p) < 8;
             if (shortFood && !(sub instanceof PortalTask) && !(sub instanceof LavaPortalTask)) {
                 stage = "7. 네더 가기 전 음식 챙기기 (" + foodCount(p) + "/" + NETHER_FOOD + ")";
                 if (Inv.count(p, rawMeat()) >= 3 && hasFuel(p) && !cool(bot, "cook")) {
@@ -1305,6 +1305,8 @@ public class BeatGameTask extends Task {
 
     private static int ironGoal(LocalPlayer p) {
         boolean geared = SPEEDRUN && worn(p, Items.IRON_CHESTPLATE) && (Inv.has(p, Items.IRON_PICKAXE) || Inv.has(p, Items.DIAMOND_PICKAXE)) && Inv.has(p, Items.IRON_SWORD);
+        // 흉갑·칼·부싯돌과 부시까지 갖췄으면 더 캐지 않음 (네더에서 돌아온 뒤 다시 철을 캐러 가던 문제). 방패가 없을 때만 1개
+        if (SPEEDRUN && worn(p, Items.IRON_CHESTPLATE) && Inv.has(p, Items.IRON_SWORD) && Inv.has(p, Items.FLINT_AND_STEEL)) return ironInGear(p) + (Inv.has(p, Items.SHIELD) ? 0 : 1);
         return geared ? IRON_TARGET - 6 : IRON_TARGET - ironLess;
     }
 
