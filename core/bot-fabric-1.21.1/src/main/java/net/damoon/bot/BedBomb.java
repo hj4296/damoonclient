@@ -24,7 +24,6 @@ public final class BedBomb {
     private Direction dir;      // 가운데 → 내 자리 방향
     private BlockPos stand;
     private int boom = -100, bombs, tries;
-    private float before;
     public String info = "";
 
     /** 폭격할 때: 가운데로 내려오는 마지막 구간 ~ 앉음 ~ 날아오르는 처음 */
@@ -57,6 +56,33 @@ public final class BedBomb {
             }
             if (c < bs) { bs = c; dir = d; stand = s; }
         }
+    }
+
+    private int away;
+
+    private static double headDist(EnderDragon d, BlockPos b) {
+        return d.head.position().add(0, d.head.getBbHeight() * 0.5, 0).distanceTo(Vec3.atCenterOf(b));
+    }
+
+    /** 지금 머리가 있는 칸 밑에 침대가 오도록 자리를 다시 고름 */
+    private boolean repick(ClientLevel l, EnderDragon d) {
+        int hx = net.minecraft.util.Mth.floor(d.head.getX()), hz = net.minecraft.util.Mth.floor(d.head.getZ());
+        Direction best = null;
+        BlockPos bs = null;
+        double bc = 1e9;
+        for (Direction q : Direction.Plane.HORIZONTAL) {
+            double dot = q.getStepX() * (d.head.getX() - d.getX()) + q.getStepZ() * (d.head.getZ() - d.getZ());
+            if (dot < 2.5) continue; // 몸통·목 쪽에는 서지 않음
+            int y = top(l, hx + q.getStepX() * 3, hz + q.getStepZ() * 3) + 1;
+            double c = -dot * 0.3;
+            for (int k = 0; k <= 3; k++) c += Math.max(0, top(l, hx + q.getStepX() * k, hz + q.getStepZ() * k) + 1 - y) * 5;
+            if (y < 45 || y > stand.getY() + 4) continue;
+            if (c < bc) { bc = c; best = q; bs = new BlockPos(hx + q.getStepX() * 3, y, hz + q.getStepZ() * 3); }
+        }
+        if (best == null || bs.equals(stand)) return false;
+        dir = best;
+        stand = bs;
+        return true;
     }
 
     public boolean tick(Bot bot, EnderDragon d) {
@@ -98,6 +124,9 @@ public final class BedBomb {
         double ox = stand.getX() + 0.5 - p.getX(), oz = stand.getZ() + 0.5 - p.getZ();
         if (ox * ox + oz * oz > 0.03) bot.ctl.moveToward(p, Vec3.atBottomCenterOf(stand));
         Direction in = dir.getOpposite();
+        // 앉았는데 머리가 1.5초 넘게 다른 쪽에 있으면 머리 옆으로 자리를 옮김
+        away = sit && headDist(d, stand.relative(in, 3)) > 3.4 ? away + 1 : 0;
+        if (away > 30 && ph != EnderDragonPhase.SITTING_FLAMING && repick(l, d)) { away = 0; bot.dbg("머리 옆으로 자리 옮김 " + stand.toShortString()); return true; }
         BlockPos w = stand.relative(in), foot = w.relative(in), headPos = foot.relative(in);
         if (near && bot.ticks % 5 == 0) bot.dbg(String.format("드래곤 %s 체력 %.0f 몸 %.1f %.1f %.1f 머리 %.1f %.1f %.1f 목 %.1f %.1f 나 %.1f %.1f %.1f hp %.0f", ph, d.getHealth(), d.getX(), d.getY(), d.getZ(),
                 d.head.getX(), d.head.getY(), d.head.getZ(), d.getSubEntities()[1].getX(), d.getSubEntities()[1].getZ(), p.getX(), p.getY(), p.getZ(), p.getHealth()));
@@ -105,38 +134,42 @@ public final class BedBomb {
         bot.ctl.speed = 90f;
         bot.ctl.look(in.toYRot(), near ? 20f : -10f);
         bot.reflex.building = true;
+        double hd = headDist(d, headPos);
+        boolean placed = l.getBlockState(foot).getBlock() instanceof BedBlock;
+        double limit = sit ? 3.4 : ph == EnderDragonPhase.TAKEOFF ? 6.5 : 4.6;
+        boolean go = near && hd < limit && (sit || bot.ticks - boom > 30 || ph == EnderDragonPhase.TAKEOFF);
+        info = hp + String.format(" — 머리가 오기를 기다림 (%.1f칸)", hd);
+        bot.reflex.building = go || placed;
+        // 드래곤은 앉아서 '보이는' 플레이어 쪽으로 머리를 돌림 → 벽은 터뜨리기 직전에만 세움
+        if (!go) {
+            bot.ctl.look(in.toYRot(), -10f);
+            if (sit && solid(l, w.above())) { Act.dig(bot, w.above()); info = hp + " — 드래곤이 나를 보게 벽 위를 헒"; }
+            return true;
+        }
         // 1) 벽 2칸 (폭발마다 부서지므로 다시 세움)
-        boolean wall = solid(l, w) && solid(l, w.above());
-        if (!wall) {
+        if (!solid(l, w) || !solid(l, w.above())) {
             info = hp + " — 폭발 막을 벽 세우는 중";
-            if (bot.ticks - boom < 2) return true;
             if (!solid(l, w)) {
                 if (!solid(l, w.below())) { click(p, stand.below(), in); return true; }
                 click(p, w.below(), Direction.UP);
-            } else click(p, w, Direction.UP);
-            return true;
+            }
+            click(p, w, Direction.UP);
+            if (!placed) return true;
         }
-        bot.reflex.building = false;
-        Vec3 blast = Vec3.atCenterOf(headPos);
-        double hd = d.head.position().add(0, d.head.getBbHeight() * 0.5, 0).distanceTo(blast);
-        info = hp + String.format(" — 내려앉기를 기다림 (머리까지 %.1f)", hd);
-        boolean placed = l.getBlockState(foot).getBlock() instanceof BedBlock;
-        if (!near && !placed) return true;
         if (placed) {
             // 머리가 가까울 때, 그리고 지난 폭발의 무적(0.5초)이 끝났을 때 터뜨림
-            if (hd < (sit ? 3.4 : ph == EnderDragonPhase.TAKEOFF ? 6.5 : 4.6) && bot.ticks - boom >= 10) {
-                before = d.getHealth();
+            if (hd < limit && bot.ticks - boom >= 10) {
                 p.setShiftKeyDown(false);
                 Minecraft.getInstance().gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(foot), Direction.UP, foot, false));
                 boom = bot.ticks;
-                bot.log(String.format("침대 폭발 %d (드래곤 %.0f, 머리까지 %.1f칸, 내 체력 %.0f, %s)", ++bombs, before, hd, p.getHealth(), ph));
+                bot.log(String.format("침대 폭발 %d (드래곤 %.0f, 머리까지 %.1f칸, 내 체력 %.0f, %s)", ++bombs, d.getHealth(), hd, p.getHealth(), ph));
             }
             return true;
         }
         for (BlockPos b : new BlockPos[]{foot, headPos})
             if (!l.getBlockState(b).canBeReplaced()) { info = hp + " — 침대 놓을 자리 치우는 중"; Act.dig(bot, b); return true; }
         {
-            if (!Inv.select(p, s -> s.is(ItemTags.BEDS))) return false;
+            if (!Inv.select(p, x -> x.is(ItemTags.BEDS))) return false;
             if (Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot() - in.toYRot())) > 30 || !p.getMainHandItem().is(ItemTags.BEDS)) return true;
             Minecraft.getInstance().gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(w).add(Vec3.atLowerCornerOf(in.getNormal()).scale(0.5)), in, w, false));
             p.swing(InteractionHand.MAIN_HAND);
