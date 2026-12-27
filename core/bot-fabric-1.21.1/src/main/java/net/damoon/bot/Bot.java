@@ -405,6 +405,7 @@ public final class Bot {
                 try { Files.writeString(dir().resolve("probe.txt"), sb.toString()); } catch (IOException ignored) {}
             }
             case "newworld" -> Setup.newWorld(this, a.length > 1 ? Long.parseLong(a[1]) : System.nanoTime(), a.length > 2 ? a[2] : "bot-" + (System.currentTimeMillis() / 1000));
+            case "seeds" -> SeedFinder.run(this, a.length > 1 ? Integer.parseInt(a[1]) : 5);
             case "load" -> Setup.loadWorld(this, a[1]);
             case "title" -> { if (mc().level != null) { mc().level.disconnect(); mc().disconnect(); } mc().setScreen(new TitleScreen()); }
             case "hunt" -> { EnderSlayer.duelOnly = a.length > 1 && a[1].equals("duel"); log("사냥 방식: " + (EnderSlayer.duelOnly ? "기습" : "지붕")); }

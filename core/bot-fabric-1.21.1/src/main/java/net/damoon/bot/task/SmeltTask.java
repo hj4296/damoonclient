@@ -132,7 +132,7 @@ public class SmeltTask extends Task {
             int items = Math.min(count - have, Inv.count(p, input));
             int coal = Inv.count(p, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL));
             int cobble = Math.max(Inv.count(p, Items.COBBLESTONE), Inv.count(p, Items.COBBLED_DEEPSLATE));
-            multiN = Math.min(Math.min(4, (items + 5) / 6), Math.min(coal, Inv.count(p, Items.FURNACE) + cobble / 8));
+            multiN = Math.min(Math.min(4, (items + 2) / 3), Math.min(coal, Inv.count(p, Items.FURNACE) + cobble / 8));
             // 양털·고기처럼 종류가 섞이면 한 칸에 안 들어가므로 하나로
             if (multiN > 1 && p.containerMenu == p.inventoryMenu) bot.log("화로 " + multiN + "개로 동시에 굽기 (" + items + "개)");
         }

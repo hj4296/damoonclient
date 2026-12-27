@@ -114,7 +114,7 @@ public class LavaPortalTask extends Task {
             if (l.getBlockState(at(b, al, bk, i, 0, k)).canBeReplaced()) c += 1.5;
         }
         // 모래·자갈은 위에서 쏟아져 내림
-        for (int i = 0; i <= 3; i++) for (int k = -2; k <= 0; k++) if (BlockUtil.falls(l.getBlockState(at(b, al, bk, i, 5, k)))) c += 20;
+        for (int i = 0; i <= 3; i++) for (int k = -2; k <= 0; k++) for (int j = 1; j <= 7; j++) if (BlockUtil.falls(l.getBlockState(at(b, al, bk, i, j, k)))) c += 8;
         return c;
     }
 
@@ -325,8 +325,18 @@ public class LavaPortalTask extends Task {
         return S.RUNNING;
     }
 
+    private int placeOk;
+
+    /** 자리 안에서는 블록을 놓지 않고 다가감 (치운 자리에 길을 놓고 다시 캐기를 되풀이하던 문제). 길이 없을 때만 5초 동안 허용 */
+    private void near(Bot bot, Goal g) {
+        boolean was = bot.nav.allowPlace;
+        bot.nav.allowPlace = bot.ticks < placeOk || bot.p().distanceToSqr(Vec3.atBottomCenterOf(at(1, 1, -1))) > 64;
+        if (bot.nav.go(g) == Nav.R.FAILED) { bot.nav.stop(); if (!bot.nav.allowPlace) placeOk = bot.ticks + 100; }
+        bot.nav.allowPlace = was;
+    }
+
     private S digOrApproach(Bot bot, LocalPlayer p, BlockPos q) {
-        if (Act.reach(p, new AABB(q)) > 4.2) { if (bot.nav.go(new Goal.Reach(q, 3.5)) == Nav.R.FAILED) bot.nav.stop(); return S.RUNNING; }
+        if (Act.reach(p, new AABB(q)) > 4.2) { near(bot, new Goal.Reach(q, 3.5)); return S.RUNNING; }
         bot.nav.stop();
         Act.dig(bot, q);
         return S.RUNNING;
@@ -337,7 +347,7 @@ public class LavaPortalTask extends Task {
         if (skip.contains(q.asLong())) return false;
         if (Act.reach(p, new AABB(q)) <= 3.9 && tries.merge(q.asLong(), 1, Integer::sum) > 35) { skip.add(q.asLong()); bot.dbg("못 놓는 칸 건너뜀 " + q.toShortString()); return false; }
         // 내 몸이 그 칸에 겹쳐 있으면 비켜 섬
-        if (Act.reach(p, new AABB(q)) > 3.9 || p.getBoundingBox().intersects(new AABB(q))) { if (bot.nav.go(new Goal.Reach(q, 3.2)) == Nav.R.FAILED) bot.nav.stop(); return true; }
+        if (Act.reach(p, new AABB(q)) > 3.9 || p.getBoundingBox().intersects(new AABB(q))) { near(bot, new Goal.Reach(q, 3.2)); return true; }
         bot.nav.stop();
         int r = Placer.placeAt(bot, q, Inv.throwaway());
         if (r == -1) { // 내 몸이 겹치거나 붙일 면이 없음 → 서는 자리로
