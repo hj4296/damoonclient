@@ -534,8 +534,8 @@ public class BeatGameTask extends Task {
         // 원목이 있으면 판자를 늘 6개 이상 (침대·방패·작업대를 만들 때 원목만 있고 판자가 없어 '재료 부족'으로 멈추던 문제)
         if (Inv.count(p, planks) < Math.max(needPlanks + 2, 6) && Inv.count(p, logs) > 0 && !cool(bot, "planks")) {
             stage = "1. 판자 만들기";
-            int want = Inv.count(p, planks) + Math.min(Inv.count(p, logs), 4) * 4;
             Item pl = plankFor(p);
+            int want = Inv.count(p, pl) + Math.min(mostLogs(p), 4) * 4;
             return run(bot, "planks", () -> new CraftTask(pl, want));
         }
         if (Inv.count(p, Items.STICK) < 4 && Inv.count(p, planks) >= 2 && !cool(bot, "sticks")) {
@@ -603,7 +603,7 @@ public class BeatGameTask extends Task {
         }
         // (화로 1개로 7개를 구우며 70초 서 있지 않게: 돌이 모여 화로 4개를 만들 수 있을 때 한꺼번에. 배가 고프면 바로)
         // (철을 다 모아 구울 때 화로 여러 개로 같이. 그 전엔 배고플 때만)
-        boolean cookNow = !SPEEDRUN || Inv.count(p, Items.IRON_INGOT) + Inv.count(p, Items.RAW_IRON) + ironInGear(p) >= ironGoal(p) || p.getFoodData().getFoodLevel() <= 10 || sub != null;
+        boolean cookNow = !SPEEDRUN || Inv.count(p, Items.IRON_INGOT) + Inv.count(p, Items.RAW_IRON) + ironInGear(p) >= ironGoal(p) && Inv.count(p, Items.RAW_IRON) < 4 || p.getFoodData().getFoodLevel() <= 10 || sub != null;
         if (raw >= 4 && food < 12 && cookNow && hasFuel(p) && !cool(bot, "cook")) {
             stage = "3. 고기 굽기";
             Item out = cookedFor(p);
@@ -1267,8 +1267,16 @@ public class BeatGameTask extends Task {
                 {Items.OAK_LOG, Items.OAK_PLANKS}, {Items.SPRUCE_LOG, Items.SPRUCE_PLANKS}, {Items.BIRCH_LOG, Items.BIRCH_PLANKS},
                 {Items.JUNGLE_LOG, Items.JUNGLE_PLANKS}, {Items.ACACIA_LOG, Items.ACACIA_PLANKS}, {Items.DARK_OAK_LOG, Items.DARK_OAK_PLANKS},
                 {Items.MANGROVE_LOG, Items.MANGROVE_PLANKS}, {Items.CHERRY_LOG, Items.CHERRY_PLANKS}};
-        for (Item[] m : map) if (Inv.has(p, m[0])) return m[1];
-        return Items.OAK_PLANKS;
+        Item best = Items.OAK_PLANKS;
+        int bn = 0;
+        for (Item[] m : map) if (Inv.count(p, m[0]) > bn) { bn = Inv.count(p, m[0]); best = m[1]; }
+        return best;
+    }
+
+    private static int mostLogs(LocalPlayer p) {
+        int n = 0;
+        for (Item i : new Item[]{Items.OAK_LOG, Items.SPRUCE_LOG, Items.BIRCH_LOG, Items.JUNGLE_LOG, Items.ACACIA_LOG, Items.DARK_OAK_LOG, Items.MANGROVE_LOG, Items.CHERRY_LOG}) n = Math.max(n, Inv.count(p, i));
+        return n;
     }
 
     private static boolean hasFuel(LocalPlayer p) {

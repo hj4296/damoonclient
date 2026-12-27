@@ -43,6 +43,7 @@ public class SmeltTask extends Task {
     private final java.util.List<BlockPos> multi = new java.util.ArrayList<>();
     private int multiN = -1, loaded, share, collectAt, collectIdx, mTicks;
     private boolean pickPhase;
+    private Item side;
 
     private S multiTick(Bot bot, LocalPlayer p, ClientLevel l) {
         if (++mTicks > 20 * 60 * 4) { bot.log("화로 여러 개로 굽기 시간 초과"); multiN = 1; if (p.containerMenu != p.inventoryMenu) p.closeContainer(); return S.RUNNING; }
@@ -54,14 +55,16 @@ public class SmeltTask extends Task {
             detail = "화로 여러 개 놓는 중 (" + multi.size() + "/" + multiN + ")";
             BlockPos b = Placer.placeNear(bot, Items.FURNACE);
             if (b != null) { multi.add(b); wait = 2; tries = 0; }
-            else if (++tries > 60) { tries = 0; if (multi.isEmpty()) multiN = 1; else multiN = multi.size(); }
+            else if (++tries > 4 && dug < 14 && makeRoom(bot, p, l)) { }
+            else if (tries > 60 + dug * 20) { tries = 0; if (multi.isEmpty()) multiN = 1; else multiN = multi.size(); }
             return S.RUNNING;
         }
         if (loaded < multiN) {
             detail = "화로 " + (loaded + 1) + "/" + multiN + "에 재료 넣는 중";
             if (!(p.containerMenu instanceof AbstractFurnaceMenu fm)) { Placer.open(bot, multi.get(loaded)); wait = 3; return S.RUNNING; }
-            if (loaded == 0) share = (int) Math.ceil(Math.min(count - Inv.count(p, output), Inv.count(p, input)) / (double) multiN);
-            put(p, input, 0, share);
+            if (loaded == 0) share = (int) Math.ceil(Math.min(count - Inv.count(p, output), Inv.count(p, input)) / (double) Math.max(1, side != null ? multiN - 1 : multiN));
+            boolean meat = side != null && loaded == multiN - 1;
+            put(p, meat ? s -> s.is(side) : input, 0, share);
             int in = fm.getSlot(0).getItem().getCount();
             if (Inv.count(p, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL)) > 0) put(p, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL), 1, (int) Math.ceil(in / 8.0));
             else put(p, fuel(), 1, (int) Math.ceil(in / 1.5));
@@ -92,6 +95,38 @@ public class SmeltTask extends Task {
         }
         if (++pickTicks > 80 || Placer.pickUp(bot, fb, Blocks.FURNACE, Items.FURNACE)) { pickPhase = false; collectIdx++; }
         return S.RUNNING;
+    }
+
+    private int dug;
+    private BlockPos digging;
+
+    /** 좁은 굴이라 화로 놓을 칸이 없으면 옆 벽을 파서 자리를 냄. 팔 것이 없으면 false */
+    private boolean makeRoom(Bot bot, LocalPlayer p, ClientLevel l) {
+        if (digging != null && l.getBlockState(digging).isAir()) { digging = null; dug++; Act.stopDig(bot); tries = 0; return true; }
+        if (digging == null) {
+            BlockPos f = net.damoon.bot.path.PathExec.feet(p);
+            double bs = 1e9;
+            for (BlockPos q0 : BlockPos.betweenClosed(f.offset(-2, 0, -2), f.offset(2, 1, 2))) {
+                BlockPos q = q0.immutable();
+                if (q.getX() == f.getX() && q.getZ() == f.getZ()) continue;
+                var st = l.getBlockState(q);
+                float hard = st.getDestroySpeed(l, q);
+                if (st.isAir() || !st.getFluidState().isEmpty() || hard < 0 || hard > 5 || l.getBlockEntity(q) != null) continue;
+                boolean open = false, bad = false;
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                    var n = l.getBlockState(q.relative(d));
+                    if (n.isAir()) open = true;
+                    if (!n.getFluidState().isEmpty() || d == net.minecraft.core.Direction.UP && net.damoon.bot.BlockUtil.falls(n)) bad = true;
+                }
+                if (!open || bad) continue;
+                double d = p.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(q)) + hard * 0.5;
+                if (d < bs) { bs = d; digging = q; }
+            }
+            if (digging == null) { dug = 99; return false; }
+        }
+        detail = "화로 놓을 자리 파는 중";
+        Act.dig(bot, digging);
+        return true;
     }
 
     private static void put(LocalPlayer p, Predicate<ItemStack> f, int slot, int n) {
@@ -132,7 +167,13 @@ public class SmeltTask extends Task {
             int items = Math.min(count - have, Inv.count(p, input));
             int coal = Inv.count(p, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL));
             int cobble = Math.max(Inv.count(p, Items.COBBLESTONE), Inv.count(p, Items.COBBLED_DEEPSLATE));
-            multiN = Math.min(Math.min(4, (items + 2) / 3), Math.min(coal, Inv.count(p, Items.FURNACE) + cobble / 8));
+            multiN = Math.min(Math.min(6, (items + 3) / 4), Math.min(coal, Inv.count(p, Items.FURNACE) + cobble / 8));
+            // 철을 구울 때 날고기도 화로 하나를 더 놓고 같이 구움 (따로 서서 기다리지 않게)
+            if (multiN > 1 && output == Items.IRON_INGOT && coal > multiN && Inv.count(p, Items.FURNACE) + cobble / 8 > multiN) {
+                Item best = null;
+                for (Item m : new Item[]{Items.PORKCHOP, Items.BEEF, Items.MUTTON, Items.CHICKEN}) if (Inv.count(p, m) >= 2 && (best == null || Inv.count(p, m) > Inv.count(p, best))) best = m;
+                if (best != null) { side = best; multiN++; }
+            }
             // 양털·고기처럼 종류가 섞이면 한 칸에 안 들어가므로 하나로
             if (multiN > 1 && p.containerMenu == p.inventoryMenu) bot.log("화로 " + multiN + "개로 동시에 굽기 (" + items + "개)");
         }
@@ -164,7 +205,8 @@ public class SmeltTask extends Task {
                 furnace = Placer.placeNear(bot, Items.FURNACE);
                 if (furnace != null) placed = furnace;
                 if (furnace != null) wait = 3;
-                if (furnace == null && ++tries > 80) return S.FAILED;
+                if (furnace == null && ++tries > 5 && dug < 6 && makeRoom(bot, p, l)) return S.RUNNING;
+                if (furnace == null && tries > 80 + dug * 20) return S.FAILED;
                 return S.RUNNING;
             }
             detail = "화로 여는 중";
