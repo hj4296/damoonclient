@@ -172,7 +172,12 @@ public class EndGameTask extends Task {
         }
 
         // 침대가 넉넉하면 크리스탈을 건너뛰고 내려앉았을 때 침대로 끝냄 (남은 체력에 비해 모자라면 원래 방법)
-        if (dragon != null && (bombing || net.damoon.bot.BedBomb.beds(p) >= 4) && net.damoon.bot.BedBomb.beds(p) > 0) {
+        // 활이 있으면 철창 없는 크리스탈부터 (살아 있으면 1분 만에 체력을 다 채움). 철창 2개는 둠
+        List<EndCrystal> open = new ArrayList<>();
+        for (EndCrystal c : crystals) if (!caged(l, c)) open.add(c);
+        boolean canShoot = Inv.has(p, Items.BOW) && Inv.count(p, Items.ARROW) > 0 && !open.isEmpty();
+        if (canShoot && net.damoon.bot.BedBomb.beds(p) >= 3) { bot.reflex.bedReady = false; return crystals(bot, p, l, open); }
+        if (dragon != null && (bombing || net.damoon.bot.BedBomb.beds(p) >= 3) && net.damoon.bot.BedBomb.beds(p) > 0) {
             bombing = true;
             boolean on = bed.tick(bot, dragon);
             detail = bed.info;

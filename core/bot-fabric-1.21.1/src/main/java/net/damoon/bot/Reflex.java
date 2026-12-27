@@ -398,33 +398,49 @@ public final class Reflex {
             if (cloud != null) {
                 if (turtle.active()) turtle.abort();
                 if (eating) { eating = false; bot.ctl.use = false; }
-                Vec3 away = new Vec3(p.getX() - cloud.getX(), 0, p.getZ() - cloud.getZ());
-                if (away.lengthSqr() < 0.01) away = new Vec3(-p.getX(), 0, -p.getZ());
-                away = away.normalize();
+                // 모든 구름을 함께 보고, 가장 빨리 구름 밖으로 나가는 방향을 고름 (한 구름을 피하다 옆 구름에 들어가던 문제)
+                java.util.List<net.minecraft.world.entity.AreaEffectCloud> clouds = new java.util.ArrayList<>();
+                for (Entity e : bot.level().entitiesForRendering())
+                    if (e instanceof net.minecraft.world.entity.AreaEffectCloud c && c.getParticle().getType() == net.minecraft.core.particles.ParticleTypes.DRAGON_BREATH
+                            && Math.abs(c.getY() - p.getY()) < 5 && c.distanceTo(p) < 20) clouds.add(c);
                 Vec3 pick = null;
-                double bestDot = -2;
-                for (int k = 0; k < 16; k++) {
-                    double a = k * Math.PI / 8;
+                double bestCost = 1e9;
+                var lv = bot.level();
+                for (int k = 0; k < 24; k++) {
+                    double a = k * Math.PI / 12;
                     Vec3 d = new Vec3(Math.cos(a), 0, Math.sin(a));
-                    boolean ok = true;
-                    for (double t = 1.0; t <= 4.0 && ok; t += 1.0) {
-                        if (!Bot.safeAheadToward(p, p.getX() + d.x * t, p.getZ() + d.z * t)) ok = false;
-                        // 벽에 막히지 않고 실제로 걸어갈 수 있는 쪽 (발·머리 높이가 비었거나 한 칸 오르면 되는 곳)
-                        net.minecraft.core.BlockPos c = net.minecraft.core.BlockPos.containing(p.getX() + d.x * t, p.getY() + 0.1, p.getZ() + d.z * t);
-                        var lv = bot.level();
-                        boolean feetFree = lv.getBlockState(c).getCollisionShape(lv, c).isEmpty();
-                        boolean headFree = lv.getBlockState(c.above()).getCollisionShape(lv, c.above()).isEmpty();
-                        boolean stepUp = !feetFree && headFree && lv.getBlockState(c.above(2)).getCollisionShape(lv, c.above(2)).isEmpty();
-                        if (!(feetFree && headFree) && !stepUp) ok = false;
+                    // 고개를 돌리는 데 드는 시간도 셈
+                    double turn = Math.abs(net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(a) - 90f - p.getYRot())) / 180.0;
+                    double cost = 1e8;
+                    int y = net.minecraft.util.Mth.floor(p.getY() + 0.1);
+                    for (double t = 0.7; t <= 12; t += 0.7) {
+                        double x = p.getX() + d.x * t, z = p.getZ() + d.z * t;
+                        // 땅을 따라 한 칸 오르내리며 갈 수 있는지
+                        int ny = Integer.MIN_VALUE;
+                        for (int dy : new int[]{0, 1, -1, -2}) {
+                            net.minecraft.core.BlockPos c = net.minecraft.core.BlockPos.containing(x, y + dy, z);
+                            if (lv.getBlockState(c).getCollisionShape(lv, c).isEmpty() && lv.getBlockState(c.above()).getCollisionShape(lv, c.above()).isEmpty()
+                                    && !lv.getBlockState(c.below()).getCollisionShape(lv, c.below()).isEmpty()) { ny = y + dy; break; }
+                        }
+                        if (ny == Integer.MIN_VALUE) break;
+                        y = ny;
+                        boolean out = true;
+                        for (var c : clouds) if (Math.hypot(x - c.getX(), z - c.getZ()) < c.getRadius() + 1.3) { out = false; break; }
+                        if (out) { cost = t + turn * 1.5; break; }
                     }
-                    if (ok && d.dot(away) > bestDot) { bestDot = d.dot(away); pick = d; }
+                    if (cost < bestCost) { bestCost = cost; pick = d; }
                 }
+                if (bestCost > 1e7) pick = null;
+                double bestDot = 1;
                 bot.nav.stop();
                 Act.stopDig(bot);
                 if (pick != null) {
+                    // 고개를 돌리는 동안에도 옆걸음으로 바로 움직이고, 방향이 맞으면 달리기 점프
+                    bot.ctl.speed = 90f;
                     bot.ctl.lookYaw(p, p.position().add(pick.scale(5)), 5f);
-                    bot.ctl.fwd = true;
-                    bot.ctl.sprint = bestDot > 0;
+                    boolean facing = bot.ctl.aimed(p, 20);
+                    if (facing) { bot.ctl.fwd = true; bot.ctl.sprint = true; if (p.onGround() && p.isSprinting()) bot.ctl.jump = true; }
+                    else bot.ctl.moveToward(p, p.position().add(pick.scale(5)));
                     // 벽에 막혔으면 부수거나 뛰어넘음
                     if (p.horizontalCollision) {
                         bot.ctl.jump = true;

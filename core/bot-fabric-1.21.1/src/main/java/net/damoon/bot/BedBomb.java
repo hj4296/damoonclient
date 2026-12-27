@@ -71,6 +71,15 @@ public final class BedBomb {
         BlockPos f = PathExec.feet(p);
         // 폭발로 발밑이 꺼졌으면 그 높이에서 이어 감
         if (f.getX() == stand.getX() && f.getZ() == stand.getZ() && f.getY() < stand.getY() && f.getY() >= stand.getY() - 3 && p.onGround()) stand = f;
+        // 기다리는 동안은 가운데에서 떨어져 있음 (가까울수록 화염구를 자주 쏨). 내려올 기미가 보이면 자리로
+        if (!near && ph != EnderDragonPhase.LANDING && ph != EnderDragonPhase.LANDING_APPROACH) {
+            int wx = dir.getStepX() * 40, wz = dir.getStepZ() * 40;
+            double away = Math.hypot(p.getX() - wx, p.getZ() - wz);
+            info = hp + " — 멀리서 내려앉기를 기다림";
+            if (away > 6) { if (bot.nav.go(new Goal.NearXZ(wx, wz, 4)) == Nav.R.FAILED) bot.nav.stop(); }
+            else { bot.nav.stop(); bot.ctl.lookAt(p, d.position()); }
+            return true;
+        }
         if (!f.equals(stand)) {
             info = hp + " — 폭격 자리로";
             if (f.distSqr(stand) <= 2 && Math.abs(f.getY() - stand.getY()) <= 1) {
@@ -115,7 +124,7 @@ public final class BedBomb {
         if (!near && !placed) return true;
         if (placed) {
             // 머리가 가까울 때, 그리고 지난 폭발의 무적(0.5초)이 끝났을 때 터뜨림
-            if (hd < (sit ? 3.4 : 4.6) && bot.ticks - boom >= 11) {
+            if (hd < (sit ? 3.4 : ph == EnderDragonPhase.TAKEOFF ? 6.5 : 4.6) && bot.ticks - boom >= 10) {
                 before = d.getHealth();
                 p.setShiftKeyDown(false);
                 Minecraft.getInstance().gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(foot), Direction.UP, foot, false));

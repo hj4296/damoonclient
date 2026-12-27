@@ -41,7 +41,7 @@ public class StrongholdTask extends Task {
     private BlockPos room;
     private String detail = "";
     private CraftTask boatCraft;
-    private boolean boatTried;
+    private int boatTried;
 
     /** 이미 포털 틀에 끼운 눈 개수 (방을 찾았을 때만) */
     public int placedEyes(ClientLevel l) {
@@ -54,6 +54,9 @@ public class StrongholdTask extends Task {
         return n;
     }
 
+    /** 요새 바로 위까지 왔거나 포털 방을 찾았는지 */
+    public boolean near(LocalPlayer p) { return room != null || guess != null && Math.hypot(guess.x - p.getX(), guess.z - p.getZ()) < 40; }
+
     @Override public String name() { return "요새 찾기"; }
     @Override public String detail() { return detail; }
 
@@ -65,9 +68,9 @@ public class StrongholdTask extends Task {
         BlockPos f = PathExec.feet(p);
         // 먼 길에 바다가 있을 수 있으니 보트를 챙김
         if (boatCraft != null) { if (boatCraft.tick(bot) == S.RUNNING) { detail = "보트 만드는 중"; return S.RUNNING; } boatCraft = null; }
-        else if (!boatTried && room == null && p.onGround()) {
-            boatTried = true;
-            if (!net.damoon.bot.EnderTrap.hasBoat(p) && net.damoon.bot.EnderTrap.boatFor(p) != null) boatCraft = new CraftTask(net.damoon.bot.EnderTrap.boatFor(p), 1);
+        else if (boatTried < 2 && room == null && p.onGround()) {
+            boatTried++;
+            if (Inv.count(p, s -> s.is(net.minecraft.tags.ItemTags.BOATS)) < 2 && net.damoon.bot.EnderTrap.boatFor(p) != null) boatCraft = new CraftTask(net.damoon.bot.EnderTrap.boatFor(p), Inv.count(p, Inv.is(net.damoon.bot.EnderTrap.boatFor(p))) + 1);
         }
 
         // 포털이 이미 열렸으면 끝 (EndGameTask가 들어감)

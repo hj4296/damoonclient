@@ -52,6 +52,7 @@ public class BeatGameTask extends Task {
     private net.damoon.bot.EnderTrap trap;
     private int portalFails;
     private StrongholdTask stronghold;
+    private final net.damoon.bot.Forage road = new net.damoon.bot.Forage(), way = new net.damoon.bot.Forage();
     private String stage = "준비";
     private String detail = "";
 
@@ -450,7 +451,7 @@ public class BeatGameTask extends Task {
         // ---- 밤: 침대가 있으면 자서 밤을 건너뜀 ----
         // 진주를 모을 때(막대는 다 모았고 진주가 모자람)는 밤에 자지 않음 — 엔더맨은 밤에 나옴
         boolean pearlTime = NetherTask.rods(p) >= NetherTask.RODS && NetherTask.pearls(p) < NetherTask.PEARLS;
-        if ((BedTask.night(l) && BedTask.hasBed(p) && !pearlTime && !cool(bot, "bed") && bot.ticks > BedTask.nextTry) || sub instanceof BedTask) {
+        if ((BedTask.night(l) && BedTask.hasBed(p) && !pearlTime && Inv.count(p, Items.ENDER_EYE) == 0 && !cool(bot, "bed") && bot.ticks > BedTask.nextTry) || sub instanceof BedTask) {
             stage = "밤 — 침대에서 자기";
             return run(bot, "bed", BedTask::new);
         }
@@ -684,6 +685,14 @@ public class BeatGameTask extends Task {
                 }
                 stage = "6. 다이아몬드 곡괭이";
                 return run(bot, "dpick", () -> new CraftTask(Items.DIAMOND_PICKAXE, 1));
+            }
+            // ---- 6-1. 가는 길에 보이는 양·거미·닭 (침대·활 재료) — 땅 위에서만, 합쳐서 1분 반까지 ----
+            if (SPEEDRUN && l.dimension() == Level.OVERWORLD && !BedTask.dark(l) && l.canSeeSky(PathExec.feet(p).above()) && (sub == null || "shears".equals(subKey))) {
+                if (!Inv.has(p, Items.SHEARS) && Inv.count(p, Items.IRON_INGOT) >= 2 && (!cool(bot, "shears") || sub != null) && net.damoon.bot.Forage.wool(p) < net.damoon.bot.Forage.WOOL && seesSheep(p, l)) {
+                    stage = "7. 가위 (양털 깎기)";
+                    return run(bot, "shears", () -> new CraftTask(Items.SHEARS, 1));
+                }
+                if (way.tick(bot, 20 * 90)) { stage = "7. 가는 길"; detail = way.info; return S.RUNNING; }
             }
             // ---- 7. 활과 화살 (블레이즈를 멀리서 쏘기 위해, 못 구하면 몇 분 뒤 그냥 감) ----
             S ba = bowAndArrows(bot, p, l, "7");
@@ -936,8 +945,17 @@ public class BeatGameTask extends Task {
                 return run(bot, "eyes", () -> new CraftTask(Items.ENDER_EYE, want));
             }
         }
-        S ba = bowAndArrows(bot, p, l, "9");
-        if (ba != null) return ba;
+        boolean nearHold = stronghold != null && stronghold.near(p);
+        // 요새로 가는 길에 보이는 양·거미·스켈레톤·닭에서 침대·활·화살 재료를 챙김
+        if (l.dimension() == Level.OVERWORLD && !nearHold && sub == null && road.tick(bot, 20 * 150)) { stage = "10. 요새 가는 길"; detail = road.info; return S.RUNNING; }
+        if (Inv.count(p, Items.STRING) >= 3 && !Inv.has(p, Items.BOW) && !cool(bot, "bow") || sub != null && "bow".equals(subKey)) { stage = "10. 활 만들기"; return run(bot, "bow", () -> new CraftTask(Items.BOW, 1)); }
+        // 요새에 다 와서: 침대를 한꺼번에 만들고, 활·화살이 모자라면 그때 찾음
+        if (nearHold) {
+            Item bi = BedTask.bedFor(p);
+            if (bi != null && !cool(bot, "bombbed")) { stage = "10. 드래곤용 침대 만들기"; int w = Inv.count(p, is(bi)) + 1; return run(bot, "bombbed", () -> new CraftTask(bi, w)); }
+            S ba = bowAndArrows(bot, p, l, "9");
+            if (ba != null) return ba;
+        }
         // ---- 10. 엔드 준비: 물 양동이 (높은 곳에서 떨어지면 물 낙법) ----
         if (Inv.has(p, Items.BUCKET) && !Inv.has(p, Items.WATER_BUCKET) && l.dimension() == net.minecraft.world.level.Level.OVERWORLD && !cool(bot, "water")) {
             stage = "10. 엔드 준비: 물 양동이";
@@ -953,6 +971,13 @@ public class BeatGameTask extends Task {
             return end.tick(bot);
         }
         return S.RUNNING;
+    }
+
+    private static boolean seesSheep(LocalPlayer p, ClientLevel l) {
+        int n = 0;
+        for (var e : l.entitiesForRendering())
+            if (e instanceof net.minecraft.world.entity.animal.Sheep s && !s.isBaby() && !s.isSheared() && s.distanceTo(p) < 22 && p.hasLineOfSight(s)) n++;
+        return n >= 2;
     }
 
     private int castSince;
