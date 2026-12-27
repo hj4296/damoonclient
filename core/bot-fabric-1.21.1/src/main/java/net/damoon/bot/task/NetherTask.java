@@ -28,7 +28,8 @@ public class NetherTask extends Task {
     private Hunter blazes, endermen;
     private Miner rack;
     private BlockPos exploreTo;
-    private int exploreLeg, exploreTicks;
+    private int exploreTicks, fortFails;
+    private final net.damoon.bot.NetherMap map = new net.damoon.bot.NetherMap();
     private String detail = "";
     private BlockPos fortWalk;
     private net.damoon.bot.EnderTrap trap;
@@ -76,6 +77,7 @@ public class NetherTask extends Task {
         ClientLevel l = bot.level();
         if (l.dimension() != Level.NETHER) return S.DONE;
         bot.reflex.retreat = false;
+        map.update(bot);
         if (portal == null) {
             BlockPos f = PathExec.feet(p);
             portal = Scan.nearest(l, f, 1, f.getY() - 4, f.getY() + 4, s -> s.is(Blocks.NETHER_PORTAL), b -> !l.getBlockState(b.below()).is(Blocks.NETHER_PORTAL));
@@ -294,7 +296,7 @@ public class NetherTask extends Task {
             // 요새 벽돌 위(걸을 수 있는 곳)를 따라 요새 안을 돌아다니며 스포너를 찾음
             if (fortWalk == null || ++fortTicks > 20 * 50) {
                 fortTicks = 0;
-                java.util.List<BlockPos> bricks = Scan.find(l, f, 5, 20, 110, s -> s.is(Blocks.NETHER_BRICKS),
+                java.util.List<BlockPos> bricks = Scan.find(l, f, 6, 20, 110, s -> s.is(Blocks.NETHER_BRICKS),
                         b -> l.getBlockState(b.above()).isAir() && l.getBlockState(b.above(2)).isAir() && !visited.contains(b.asLong() >> 6), 400);
                 BlockPos pick = null;
                 double best = -1;
@@ -315,6 +317,15 @@ public class NetherTask extends Task {
                     fortWalk = null;
                     bot.nav.stop();
                 }
+                return S.RUNNING;
+            }
+            // 지나가며 본 요새가 있으면 바로 그리로
+            BlockPos fm = net.damoon.bot.NetherMap.nearest(map.fortress, f, b -> b.distSqr(f) > 24 * 24 && !visited.contains(b.asLong() >> 6));
+            if (fm != null) {
+                detail = "발견한 요새로 가는 중 (" + (int) Math.sqrt(fm.distSqr(f)) + "칸)";
+                exploreTo = null;
+                Nav.R nr = bot.nav.go(new Goal.Near(fm.above(), 6));
+                if (nr != Nav.R.RUNNING) { bot.nav.stop(); if (nr == Nav.R.FAILED && ++fortFails > 3) { visited.add(fm.asLong() >> 6); fortFails = 0; } fortWalk = null; }
                 return S.RUNNING;
             }
             return explore(bot, "요새 찾기");
@@ -372,6 +383,7 @@ public class NetherTask extends Task {
                 lastWarpedScan = bot.ticks;
                 warped = Scan.nearest(l, f0, 6, 32, 120, st -> st.is(Blocks.WARPED_NYLIUM),
                         b -> l.getBlockState(b.above()).isAir() && l.getBlockState(b.above(2)).isAir() && b.distSqr(f0) > 20 * 20 && !warpedSeen.contains(b.asLong() >> 6));
+                if (warped == null) warped = net.damoon.bot.NetherMap.nearest(map.warped, f0, b -> b.distSqr(f0) > 20 * 20 && !warpedSeen.contains(b.asLong() >> 6));
                 if (warped == null && !warpedSeen.isEmpty()) { warpedSeen.clear(); lastWarpedScan = 0; return S.RUNNING; }
                 if (warped == null) {
                     // 근처에 없으면 네더를 돌아다니며 찾음 (엔더맨이 많아 진주를 몇 분이면 모음 — 오버월드에선 1개에 10분 넘게 걸림). 8분 넘게 못 찾으면 포기
@@ -442,10 +454,8 @@ public class NetherTask extends Task {
     private S explore(Bot bot, String why) {
         LocalPlayer p = bot.p();
         if (exploreTo == null || ++exploreTicks > 20 * 90) {
-            // 요새는 남북·동서 띠 모양으로 많이 나옴 → 한 방향으로 길게 감
-            int[][] dirs = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
-            int[] d = dirs[exploreLeg++ % 4];
-            exploreTo = new BlockPos((int) p.getX() + d[0] * 160, 0, (int) p.getZ() + d[1] * 160);
+            // 안 본 쪽으로만 (예전엔 네모나게 한 바퀴 돌아 제자리로 왔음)
+            exploreTo = map.next(bot, why.startsWith("요새"));
             exploreTicks = 0;
             bot.log("네더 탐험 (" + why + ") → " + exploreTo.getX() + ", " + exploreTo.getZ());
         }
