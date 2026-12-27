@@ -689,7 +689,9 @@ public final class EnderSlayer {
         }
         bot.ctl.use = false;
         if (p.isUsingItem()) return true;
-        if (r > 2.5 && Bot.safeAhead(p)) bot.ctl.fwd = true;
+        // 첫 타는 팔이 닿는 끝 거리에서 (붙어서 치면 화나자마자 바로 맞음 — 방패 올릴 틈이 없음)
+        if (!em.isCreepy() && shield && r < 2.3 && p.onGround() && Reflex.safeBehind(p) && ++backing < 25) { bot.ctl.back = true; return true; }
+        if (r > 2.8 && Bot.safeAhead(p)) bot.ctl.fwd = true;
         if (p.onGround() && !roof && r < 3.3) { bot.ctl.jump = true; return true; }
         boolean falling = !p.onGround() && p.fallDistance > 0.05f;
         if (r <= 3.0 && bot.ctl.aimed(p, 30) && (falling || roof || p.isInWater())) {
@@ -719,7 +721,7 @@ public final class EnderSlayer {
         return best;
     }
 
-    private int corner;
+    private int corner, backing;
     private int swingTick = -99, swingId = -1, faceSince;
 
     /**
@@ -746,7 +748,8 @@ public final class EnderSlayer {
         // 뒤에서 때리는 놈이 있으면 뒤로 물러서지 말고 둘 다 앞에 오도록 가운데를 봄 (방패는 앞쪽 180도를 막음)
         Vec3 aim = em.position().add(0, 1.0, 0);
         boolean window = s <= 10 && (ch >= 0.97f || s >= 7 && ch > 0.8f);
-        boolean idle = Math.min(s, bot.ticks - faceSince) > 21 && ch >= 0.95f; // 안 때리고 서 있으면 먼저 침
+        boolean idle = Math.min(s, bot.ticks - faceSince) > 21 && ch >= 0.95f
+                && (Math.hypot(em.getX() - em.xo, em.getZ() - em.zo) < 0.03 && Math.min(s, bot.ticks - faceSince) > (r < 1.3 ? 34 : 21) || Math.min(s, bot.ticks - faceSince) > 45); // 안 때리고 서 있으면 먼저 침
         info = "엔더맨 — 방패 받아치기 (" + (int) Math.ceil(em.getHealth()) + "/40, 잡은 수 " + kills + ")";
         if ((window || idle) && r <= 3.0) {
             bot.ctl.lookAt(p, aim);
@@ -779,5 +782,5 @@ public final class EnderSlayer {
         return true;
     }
 
-    private void set(Bot bot, Entity t) { target = t.getId(); since = bot.ticks; goal = null; }
+    private void set(Bot bot, Entity t) { target = t.getId(); since = bot.ticks; goal = null; backing = 0; }
 }
