@@ -110,8 +110,15 @@ public final class Bot {
                 a = ((a % 360) + 540) % 360 - 180;
                 ang = String.format("%.0f", a);
             }
-            dbg(String.format("피해 %.1f hp=%.1f 원인=%s 상대=%s 각도=%s 방패=%s 사용중=%s 손=%s 행동=%s", lastHp - hp, hp,
-                    src == null ? "-" : src.getMsgId(), who, ang, p.isBlocking(), p.isUsingItem(),
+            StringBuilder nb = new StringBuilder();
+            for (var o : level().entitiesForRendering())
+                if (o instanceof net.minecraft.world.entity.monster.Monster && o.isAlive() && o.distanceTo(p) < 6) {
+                    double b = Math.toDegrees(Math.atan2(o.getZ() - p.getZ(), o.getX() - p.getX())) - 90 - p.getYRot();
+                    nb.append(String.format(" %s@%.1f(%.0f)", o.getName().getString(), o.distanceTo(p), ((b % 360) + 540) % 360 - 180));
+                }
+            dbg("근처:" + nb);
+            dbg(String.format("피해 %.1f hp=%.1f 원인=%s 상대=%s 각도=%s 방패=%s 사용중=%s(%d틱) 손=%s 행동=%s", lastHp - hp, hp,
+                    src == null ? "-" : src.getMsgId(), who, ang, p.isBlocking(), p.isUsingItem(), p.getTicksUsingItem(),
                     p.getUseItem().getItem().toString(), reflex.doing));
         }
         lastHp = hp;
@@ -393,6 +400,7 @@ public final class Bot {
             case "newworld" -> Setup.newWorld(this, a.length > 1 ? Long.parseLong(a[1]) : System.nanoTime(), a.length > 2 ? a[2] : "bot-" + (System.currentTimeMillis() / 1000));
             case "load" -> Setup.loadWorld(this, a[1]);
             case "title" -> { if (mc().level != null) { mc().level.disconnect(); mc().disconnect(); } mc().setScreen(new TitleScreen()); }
+            case "hunt" -> { EnderSlayer.duelOnly = a.length > 1 && a[1].equals("duel"); log("사냥 방식: " + (EnderSlayer.duelOnly ? "기습" : "지붕")); }
             case "skipcredits" -> { if (mc().screen instanceof WinScreen) mc().setScreen(null); if (p() != null) p().connection.send(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)); }
             default -> log("모르는 명령");
         }

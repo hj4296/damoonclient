@@ -594,7 +594,9 @@ public class BeatGameTask extends Task {
             if (r == Hunter.R.NONE) { fail(bot, "hunt", 20 * 60); bot.nav.stop(); }
             return S.RUNNING;
         }
-        if (raw >= 4 && food < 12 && hasFuel(p) && !cool(bot, "cook")) {
+        // (화로 1개로 7개를 구우며 70초 서 있지 않게: 돌이 모여 화로 4개를 만들 수 있을 때 한꺼번에. 배가 고프면 바로)
+        boolean cookNow = !SPEEDRUN || cobble >= 24 || p.getFoodData().getFoodLevel() <= 10 || sub != null;
+        if (raw >= 4 && food < 12 && cookNow && hasFuel(p) && !cool(bot, "cook")) {
             stage = "3. 고기 굽기";
             Item out = cookedFor(p);
             int want = Inv.count(p, out) + Math.min(raw, 16);
@@ -986,7 +988,7 @@ public class BeatGameTask extends Task {
     private S castPortal(Bot bot, LocalPlayer p, ClientLevel l) {
         if (sub instanceof LavaPortalTask) { stage = "7. 양동이 포털"; return run(bot, "lavaportal", LavaPortalTask::new); }
         if (castSince == 0) castSince = bot.ticks;
-        if (bot.ticks - castSince > 20 * 60 * 12) { castSince = 0; fail(bot, "lavaportal", 20 * 60 * 60); bot.log("양동이 포털을 못 만듦 → 다이아 곡괭이로"); return null; }
+        if (bot.ticks - castSince > 20 * 60 * 12) { castSince = bot.ticks; fail(bot, "castTry", 20 * 40); bot.log("양동이 포털이 오래 걸림 → 다른 용암 웅덩이로"); }
         int buckets = Inv.count(p, Items.BUCKET) + Inv.count(p, Items.WATER_BUCKET) + Inv.count(p, Items.LAVA_BUCKET);
         if (buckets < 2) {
             if (Inv.count(p, Items.IRON_INGOT) >= 3 && !cool(bot, "bucketB")) { stage = "7. 양동이 하나 더"; int w = Inv.count(p, Items.BUCKET) + 1; return run(bot, "bucketB", () -> new CraftTask(Items.BUCKET, w)); }

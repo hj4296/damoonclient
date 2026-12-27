@@ -24,6 +24,8 @@ public final class Reflex {
     public boolean fightEnabled = true;
     /** 회복 중: 배고픔을 가득 채워 자연 회복이 되게 */
     public boolean forceEat;
+    /** 이 틱까지는 먹지 않음 (옆에서 화난 엔더맨이 때리려는 중) */
+    public int noEatUntil;
     final Archer archer = new Archer();
     /** 자리 지키기 (스포너 옆): 쫓아가지 않고 다가오는 적만 벰 */
     public boolean camp;
@@ -794,6 +796,7 @@ public final class Reflex {
             float hp = p.getHealth();
             boolean gap = hp <= 10 && Inv.has(p, Items.GOLDEN_APPLE) && !p.hasEffect(MobEffects.REGENERATION);
             boolean need = food <= 14 || (hp < 14 && food < 20) || (forceEat && food < 20);
+            if (bot.ticks < noEatUntil) need = false;
             // 적이 가까이 있거나 곧 화염구가 오면 먹지 않음 (먹는 1.6초 동안 방패를 못 듦)
             boolean unsafe = !turtle.sealed() && (hostileNear(p, 7) || blazeSoon(p, 35));
             if ((gap || need) && (!unsafe || (hp <= 5 && !hostileNear(p, 4)))) {

@@ -370,7 +370,10 @@ public class NetherTask extends Task {
                 hutRetry = bot.ticks + 20 * 20;
                 return S.RUNNING;
             }
-            if (enders >= 1) {
+            // 숲 안에 들어선 뒤에만 사냥 (멀리서 벽 너머 엔더맨을 쫓다가 숲으로 가는 길을 자꾸 멈추던 문제)
+            BlockPos wn = net.damoon.bot.NetherMap.nearest(map.warped, f0, b -> true);
+            boolean inForest = onWarped || slayer.busy() || wn != null && wn.distSqr(f0) < 22 * 22 && Math.abs(wn.getY() - f0.getY()) < 10 && openRoom(l, f0);
+            if (slayer.busy() || enders >= 1 && inForest) {
                 // 가장 가까운 엔더맨부터 직접 달려가 치명타로 잡음
                 if (!warpedHere) bot.log("엔더맨 " + enders + "마리 발견 → 직접 사냥");
                 warpedHere = true;
@@ -449,6 +452,12 @@ public class NetherTask extends Task {
         if (!(be instanceof SpawnerBlockEntity sp)) return false;
         var e = sp.getSpawner().getOrCreateDisplayEntity(l, b);
         return e instanceof Blaze;
+    }
+
+    /** 머리 위가 4칸 넘게 트인 곳 (굴·요새 안이 아님) */
+    private static boolean openRoom(ClientLevel l, BlockPos f) {
+        for (int k = 1; k <= 5; k++) if (!l.getBlockState(f.above(k)).getCollisionShape(l, f.above(k)).isEmpty()) return false;
+        return true;
     }
 
     private S explore(Bot bot, String why) {

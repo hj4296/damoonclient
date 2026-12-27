@@ -47,6 +47,9 @@ public class LavaPortalTask extends Task {
 
     private BlockPos base;      // (i=0, j=0, k=0)
     private Direction along, back;
+    private static BlockPos lastBase;
+    private static Direction lastAlong, lastBack;
+    private int cellFails;
     private boolean prepared;
     private BlockPos poured;    // 부어 놓은 물
     private int wait, ticks, stepTicks, lastCell = -1;
@@ -124,6 +127,13 @@ public class LavaPortalTask extends Task {
         if (l.dimension() != Level.OVERWORLD) return S.DONE;
         if (wait > 0) { wait--; return S.RUNNING; }
         if (++ticks > 20 * 60 * 8) { bot.log("양동이 포털 시간 초과"); return S.FAILED; }
+        if (base == null && lastBase != null && lastBase.distSqr(p.blockPosition()) < 60 * 60 && !badSite.contains(lastBase.asLong())) {
+            // 만들다 만 틀이 있으면 이어서 (처음부터 다시 만들지 않음)
+            int n = 0;
+            for (int[] q : CELLS) if (l.getBlockState(at(lastBase, lastAlong, lastBack, q[0], q[1], 0)).is(Blocks.OBSIDIAN)) n++;
+            if (n >= 2) { base = lastBase; along = lastAlong; back = lastBack; bot.log("만들던 포털 틀 이어서 (" + n + "/10)"); }
+            else lastBase = null;
+        }
         if (base == null) {
             BlockPos pool = pool(l, PathExec.feet(p), badLava);
             if (pool == null || !site(bot, l, pool)) { base = null; bot.log("양동이 포털 자리가 없음"); return S.FAILED; }
@@ -131,13 +141,13 @@ public class LavaPortalTask extends Task {
         }
         // 부은 물은 굳자마자 다시 뜸
         if (poured != null) {
-            if (!l.getFluidState(poured).is(FluidTags.WATER) || !l.getFluidState(poured).isSource()) { poured = null; return S.RUNNING; }
+            if (!l.getFluidState(poured).is(FluidTags.WATER) || !l.getFluidState(poured).isSource()) { bot.dbg("부은 물 없음: " + poured.toShortString() + " = " + l.getBlockState(poured) + " 물양동이=" + Inv.count(p, Items.WATER_BUCKET)); poured = null; return S.RUNNING; }
             detail = "물 다시 뜨는 중";
             // 물살에 밀리기 전에 바로 뜸. 밀려났으면 길찾기 없이 곧장 다가감
             bot.nav.stop();
-            Vec3 w = Vec3.atCenterOf(poured);
+            Vec3 vis = seeFluid(bot, poured), w = vis != null ? vis : Vec3.atCenterOf(poured);
             Vec3 st = Vec3.atBottomCenterOf(at(1, 1, -2));
-            if (p.getEyePosition().distanceTo(w) > 4.3) {
+            if (p.getEyePosition().distanceTo(w) > 4.4 || vis == null) {
                 bot.ctl.lookYaw(p, st, 10f);
                 bot.ctl.fwd = true; bot.ctl.sprint = true;
                 if (p.isInWater() || p.horizontalCollision) bot.ctl.jump = true;
@@ -150,11 +160,13 @@ public class LavaPortalTask extends Task {
         if (!Inv.has(p, Items.WATER_BUCKET)) {
             // 물이 엉뚱한 칸에 부어졌으면 근처에서 찾아 다시 뜸 (양동이만 남고 포털을 포기하던 문제)
             BlockPos lost = Scan.nearest(l, PathExec.feet(p), 1, base.getY() - 3, base.getY() + 7,
-                    s -> s.getFluidState().is(FluidTags.WATER) && s.getFluidState().isSource(), b -> b.distSqr(base) < 100);
+                    s -> s.getFluidState().is(FluidTags.WATER) && s.getFluidState().isSource(), b -> b.distSqr(base) < 100 && !badWater.contains(b.asLong()));
             if (lost == null || !Inv.has(p, Items.BUCKET) || ++lostTicks > 20 * 20) { bot.log("물 양동이를 잃음"); return S.FAILED; }
             detail = "엉뚱한 곳에 부은 물 다시 뜨는 중";
-            Vec3 w = Vec3.atCenterOf(lost);
-            if (p.getEyePosition().distanceTo(w) > 4.2) { if (bot.nav.go(new Goal.Reach(lost, 3.0)) == Nav.R.FAILED) bot.nav.stop(); return S.RUNNING; }
+            if (lostTicks % 40 == 1) bot.dbg("흘린 물 찾음 " + lost.toShortString() + " 거리 " + p.getEyePosition().distanceTo(Vec3.atCenterOf(lost)) + " 내 위치 " + PathExec.feet(p).toShortString());
+            Vec3 vis = seeFluid(bot, lost), w = vis != null ? vis : Vec3.atCenterOf(lost);
+            if (vis == null && ++hidden > 60) { badWater.add(lost.asLong()); hidden = 0; lostTicks = 0; return S.RUNNING; }
+            if (vis == null || p.getEyePosition().distanceTo(w) > 4.4) { if (bot.nav.go(new Goal.Reach(lost, 3.0)) == Nav.R.FAILED) bot.nav.stop(); return S.RUNNING; }
             bot.nav.stop();
             if (ObsidianTask.useBucket(bot, Items.BUCKET, w)) wait = 4;
             return S.RUNNING;
@@ -166,7 +178,13 @@ public class LavaPortalTask extends Task {
         for (int c = 0; c < CELLS.length; c++) if (!obs(l, CELLS[c][0], CELLS[c][1])) { cell = c; break; }
         if (cell == -1) return light(bot, p, l);
         if (cell != lastCell) { lastCell = cell; stepTicks = 0; }
-        if (++stepTicks > 20 * 60) { bot.log("틀 칸을 못 채움 " + cell); badSite.add(base.asLong()); return S.FAILED; }
+        if (cell > 0) { lastBase = base; lastAlong = along; lastBack = back; }
+        if (++stepTicks > 20 * 60) {
+            stepTicks = 0;
+            bot.log("틀 칸을 못 채움 " + cell + " — " + detail);
+            if (++cellFails > 2) { badSite.add(base.asLong()); lastBase = null; return S.FAILED; }
+            badLava.clear(); lavaSrc = null; skip.clear(); tries.clear(); prepared = cell > 0 && prepared;
+        }
         int[] c = CELLS[cell];
         BlockPos q = at(c[0], c[1], 0);
         BlockState qs = l.getBlockState(q);
@@ -175,7 +193,7 @@ public class LavaPortalTask extends Task {
             detail = "용암을 물로 굳히는 중 (" + cell + "/10)";
             if (!stand(bot, p)) return S.RUNNING;
             BlockPos w = at(c[2], c[3], 0);
-            if (pour(bot, Items.WATER_BUCKET, w)) { poured = w; wait = 1; }
+            if (pour(bot, Items.WATER_BUCKET, w)) { poured = w; wait = 2; bot.dbg("물 부음 칸" + cell + " → " + w.toShortString()); }
             return S.RUNNING;
         }
         if (!qs.canBeReplaced()) { Act.dig(bot, q); return S.RUNNING; }
@@ -193,17 +211,40 @@ public class LavaPortalTask extends Task {
     /** 뒷벽의 앞면을 겨냥해 그 칸에 부음 */
     private boolean pour(Bot bot, net.minecraft.world.item.Item bucket, BlockPos cell) {
         Vec3 aim = Vec3.atCenterOf(cell).add(back.getStepX() * 0.5, 0, back.getStepZ() * 0.5);
-        var hr = bot.level().clip(new ClipContext(bot.p().getEyePosition(), aim.add(Vec3.atLowerCornerOf(back.getNormal()).scale(0.2)),
-                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, bot.p()));
-        if (hr.getType() != HitResult.Type.BLOCK || !hr.getBlockPos().relative(hr.getDirection()).equals(cell)) {
+        Vec3 eye = bot.p().getEyePosition();
+        var hr = clip(bot, eye, aim.add(Vec3.atLowerCornerOf(back.getNormal()).scale(0.2)));
+        // 그 칸에 정확히 들어가는 겨냥점 찾기: 뒷벽 → 바닥 → 옆면 (빗나간 채 부으면 물이 기둥 위 같은 엉뚱한 곳에 쏟아짐)
+        Vec3 good = null;
+        find:
+        for (Direction d : new Direction[]{back, Direction.DOWN, along, along.getOpposite(), Direction.UP}) {
+            Vec3 n = Vec3.atLowerCornerOf(d.getNormal());
+            Vec3 u = d.getAxis() == Direction.Axis.Y ? Vec3.atLowerCornerOf(along.getNormal()) : new Vec3(0, 1, 0);
+            Vec3 v = n.cross(u);
+            for (double a : new double[]{0, 0.3, -0.3}) for (double b : new double[]{0, 0.3, -0.3}) {
+                Vec3 t = Vec3.atCenterOf(cell).add(n.scale(0.5)).add(u.scale(a)).add(v.scale(b));
+                if (t.distanceTo(eye) > 4.4) continue;
+                var h = clip(bot, eye, t.add(n.scale(0.1)));
+                if (h.getType() == HitResult.Type.BLOCK && h.getBlockPos().relative(h.getDirection()).equals(cell)) { good = t; hr = h; break find; }
+            }
+        }
+        if (good != null) return ObsidianTask.useBucket(bot, bucket, good);
+        {
             // 뒷벽이 비어 있으면 그대로 부으면 다른 데로 새므로 벽부터 세움
             BlockPos wall = cell.relative(back);
             if (bot.level().getBlockState(wall).canBeReplaced()) { skip.remove(wall.asLong()); tries.remove(wall.asLong()); placeOrApproach(bot, bot.p(), wall); return false; }
             BlockPos hb = hr.getBlockPos();
             if (hr.getType() == HitResult.Type.BLOCK && !hb.equals(wall) && !bot.level().getBlockState(hb).is(Blocks.OBSIDIAN) && hb.getY() > base.getY()) { Act.dig(bot, hb); return false; }
+            // 조금씩 옆으로 옮겨 보며 겨냥
+            bot.ctl.lookAt(bot.p(), aim);
+            bot.ctl.sneak = true;
+            if (bot.ticks / 10 % 2 == 0) bot.ctl.left = true; else bot.ctl.right = true;
             if (bot.ticks % 40 == 0) bot.dbg("붓기 시야 막힘: " + hr.getBlockPos().toShortString() + " → " + cell.toShortString());
         }
-        return ObsidianTask.useBucket(bot, bucket, aim);
+        return false;
+    }
+
+    private static net.minecraft.world.phys.BlockHitResult clip(Bot bot, Vec3 a, Vec3 b) {
+        return bot.level().clip(new ClipContext(a, b, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, bot.p()));
     }
 
     private boolean stand(Bot bot, LocalPlayer p) {
@@ -292,30 +333,80 @@ public class LavaPortalTask extends Task {
         return r != 1;
     }
 
+    /** 옆에 서서 뜰 수 있는 땅이 있는 용암 (웅덩이 한가운데 것은 못 닿음) */
+    private static boolean shore(ClientLevel l, BlockPos b) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 2; dy++) {
+            BlockPos q = b.offset(dx, dy, dz);
+            if (l.getBlockState(q).isFaceSturdy(l, q, Direction.UP) && l.getBlockState(q.above()).isAir() && l.getBlockState(q.above(2)).isAir()) return true;
+        }
+        return false;
+    }
+
+    private int edge, hidden, lightTries;
+    private final Set<Long> badWater = new java.util.HashSet<>();
+
+    /** 그 칸의 물·용암 원천에서 지금 눈에 보이고 닿는 점 (흑요석 위 물은 가운데가 아니라 앞쪽 위가 보임) */
+    private static Vec3 seeFluid(Bot bot, BlockPos b) {
+        Vec3 eye = bot.p().getEyePosition();
+        for (double dy : new double[]{0, 0.33, -0.35}) for (double dx : new double[]{0, -0.42, 0.42}) for (double dz : new double[]{0, -0.42, 0.42}) {
+            Vec3 t = Vec3.atCenterOf(b).add(dx, dy, dz);
+            if (t.distanceTo(eye) > 4.45) continue;
+            var h = bot.level().clip(new ClipContext(eye, t, ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, bot.p()));
+            if (h.getType() == HitResult.Type.BLOCK && h.getBlockPos().equals(b) || h.getType() == HitResult.Type.MISS && bot.level().getFluidState(b).isSource()) return t;
+        }
+        return null;
+    }
+
+
+    private Vec3 visibleLava(Bot bot, LocalPlayer p, ClientLevel l) {
+        Vec3 eye = p.getEyePosition(), best = null;
+        double bd = 4.3;
+        for (BlockPos b : BlockPos.betweenClosed(BlockPos.containing(eye).offset(-4, -5, -4), BlockPos.containing(eye).offset(4, 1, 4))) {
+            var fs = l.getFluidState(b);
+            if (!fs.is(FluidTags.LAVA) || !fs.isSource() || b.distSqr(base) <= 9) continue;
+            for (double[] o : new double[][]{{0, 0}, {0.35, 0}, {-0.35, 0}, {0, 0.35}, {0, -0.35}}) {
+                Vec3 t = Vec3.atCenterOf(b).add(o[0], 0.36, o[1]);
+                double d = t.distanceTo(eye);
+                if (d >= bd) continue;
+                var h = l.clip(new ClipContext(eye, t.add(t.subtract(eye).normalize().scale(0.1)), ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, p));
+                if (h.getType() == HitResult.Type.BLOCK && l.getFluidState(h.getBlockPos()).is(FluidTags.LAVA)) { bd = d; best = t; }
+            }
+        }
+        return best;
+    }
+
     private S fetchLava(Bot bot, LocalPlayer p, ClientLevel l) {
         detail = "용암 뜨러 가는 중";
         if (lavaSrc == null || badLava.contains(lavaSrc.asLong()) || !l.getFluidState(lavaSrc).is(FluidTags.LAVA) || !l.getFluidState(lavaSrc).isSource()) {
             lavaSrc = Scan.nearest(l, PathExec.feet(p), 2, base.getY() - 8, base.getY() + 10,
                     s -> s.getFluidState().is(FluidTags.LAVA) && s.getFluidState().isSource(),
-                    b -> l.getBlockState(b.above()).isAir() && !badLava.contains(b.asLong()) && b.distSqr(base) > 9);
+                    b -> l.getBlockState(b.above()).isAir() && !badLava.contains(b.asLong()) && b.distSqr(base) > 9 && shore(l, b));
             lavaTicks = 0;
             if (lavaSrc == null) { bot.log("뜰 용암이 없음"); return S.FAILED; }
         }
-        if (++lavaTicks > 20 * 15) { badLava.add(lavaSrc.asLong()); bot.nav.stop(); return S.RUNNING; }
-        Vec3 aim = Vec3.atCenterOf(lavaSrc).add(0, 0.35, 0);
-        // 벽 등에 가려져 있으면 (겨냥선에 용암이 아닌 블록) 보이는 곳까지 더 다가감
-        var hr = l.clip(new ClipContext(p.getEyePosition(), aim, ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, p));
-        boolean sees = hr.getType() != HitResult.Type.BLOCK || l.getFluidState(hr.getBlockPos()).is(FluidTags.LAVA);
-        double ed = p.getEyePosition().distanceTo(aim);
-        if (ed > 4.2 || !sees) {
-            if (sees && ed < 5.5 && p.onGround() && Bot.safeAheadToward(p, aim.x, aim.z)) {
-                bot.nav.stop(); bot.ctl.lookYaw(p, aim, 30f); bot.ctl.fwd = true; bot.ctl.sneak = true;
+        if (++lavaTicks > 20 * 12) { badLava.add(lavaSrc.asLong()); bot.nav.stop(); return S.RUNNING; }
+        // 지금 자리에서 보이고 닿는 용암이면 아무거나 바로 뜸
+        Vec3 aim = visibleLava(bot, p, l);
+        if (aim == null) {
+            double hd = Math.hypot(lavaSrc.getX() + 0.5 - p.getX(), lavaSrc.getZ() + 0.5 - p.getZ());
+            if (hd < 2.6 && p.getY() - lavaSrc.getY() < 3.2 && p.getY() >= lavaSrc.getY() + 0.9 && (p.onGround() || edge > 0)) {
+                // 가장자리에 웅크려 붙어 내려다봄 (웅크리면 떨어지지 않음)
+                bot.nav.stop();
+                bot.ctl.lookYaw(p, Vec3.atCenterOf(lavaSrc), 65f);
+                bot.ctl.fwd = true;
+                bot.ctl.sneak = true;
+                if (++edge > 30) { bot.dbg("용암 못 봄 " + lavaSrc.toShortString() + " 내 위치 " + PathExec.feet(p).toShortString()); badLava.add(lavaSrc.asLong()); edge = 0; }
                 return S.RUNNING;
             }
-            Nav.R r = bot.nav.go(new Goal.Near(lavaSrc.above(), sees ? 2.3 : 1.6));
-            if (r == Nav.R.FAILED || r == Nav.R.ARRIVED && !sees) { bot.nav.stop(); badLava.add(lavaSrc.asLong()); }
+            edge = 0;
+            Nav.R r = bot.nav.go(new Goal.Near(lavaSrc.above(), 1.6));
+            if (r == Nav.R.FAILED || r == Nav.R.ARRIVED) {
+                bot.dbg("용암 못 뜸 " + lavaSrc.toShortString() + " 길=" + r + " 내 위치 " + PathExec.feet(p).toShortString());
+                bot.nav.stop(); badLava.add(lavaSrc.asLong());
+            }
             return S.RUNNING;
         }
+        edge = 0;
         bot.nav.stop();
         // 겨냥선에 다른 용암 원천이 먼저 걸려도 상관없음 (아무 원천이나 뜨면 됨)
         if (ObsidianTask.useBucket(bot, Items.BUCKET, aim)) { wait = 3; lavaSrc = null; }
@@ -333,7 +424,7 @@ public class LavaPortalTask extends Task {
         if (!bot.ctl.aimed(p, 8)) return S.RUNNING;
         Minecraft.getInstance().gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, o, false));
         p.swing(InteractionHand.MAIN_HAND);
-        if (++lavaTicks > 40) return S.FAILED;
+        if (++lightTries > 12) return S.FAILED;
         wait = 8;
         bot.log("양동이 포털에 불!");
         return S.RUNNING;
