@@ -25,7 +25,8 @@ public class WaterTask extends Task {
 
     public static boolean isBad(BlockPos b) { return bad.contains(b.asLong()); }
 
-    private int tries, wait, ticks;
+    private int tries, wait, ticks, pickTicks;
+    private BlockPos pick;
     private String detail = "";
 
     @Override public String name() { return "물 담기"; }
@@ -40,9 +41,15 @@ public class WaterTask extends Task {
         if (wait > 0) { wait--; return S.RUNNING; }
         if (bot.ticks < badSince || bot.ticks - badSince > 20 * 180) { bad.clear(); badSince = bot.ticks; }
         detail = "물 뜨러 가는 중";
-        BlockPos src = Scan.nearest(l, PathExec.feet(p), 4, p.getBlockY() - 24, p.getBlockY() + 40,
+        // 한번 고른 물은 없어지거나 못 갈 때까지 그대로 (걸음마다 '가장 가까운 물'이 바뀌어 물가에서 왔다 갔다 하던 문제)
+        BlockPos src = pick;
+        if (src == null || bad.contains(src.asLong()) || !l.getFluidState(src).is(FluidTags.WATER) || !l.getFluidState(src).isSource() || ++pickTicks > 20 * 40) {
+            if (src != null && pickTicks > 20 * 40) bad.add(src.asLong());
+            pickTicks = 0;
+            src = pick = Scan.nearest(l, PathExec.feet(p), 4, p.getBlockY() - 24, p.getBlockY() + 40,
                 s -> s.getFluidState().is(FluidTags.WATER) && s.getFluidState().isSource(),
                 b -> l.getBlockState(b.above()).isAir() && !bad.contains(b.asLong()));
+        }
         if (src == null) return S.FAILED;
         if (Act.reach(p, new net.minecraft.world.phys.AABB(src)) > 4.0) {
             Nav.R r = bot.nav.go(new Goal.Reach(src, 3.0));

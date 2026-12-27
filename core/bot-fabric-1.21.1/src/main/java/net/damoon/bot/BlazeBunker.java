@@ -139,7 +139,8 @@ public final class BlazeBunker {
         return out;
     }
 
-    private int openFails, lows;
+    private int openFails, lows, rodId = -1, rodSince;
+    private final java.util.Set<Integer> rodBad = new java.util.HashSet<>();
     private boolean decided, wasLow;
     private boolean announced;
 
@@ -151,14 +152,27 @@ public final class BlazeBunker {
         // 떨어진 막대 줍기 (가까운 블레이즈가 없을 때)
         boolean close = false;
         for (Entity e : blazes) if (e.distanceTo(p) < 5) { close = true; break; }
+        // 바로 옆(5칸)에 떨어진 막대는 싸우는 중에도 줍고 옴 (막대를 옆에 두고 스포너 위에서 기다리기만 하던 문제)
+        if (p.getHealth() >= 9) {
+            Entity rod = rodId == -1 ? null : l.getEntity(rodId);
+            if (!(rod instanceof ItemEntity) || !rod.isAlive() || rod.distanceTo(p) > 14 || bot.ticks - rodSince > 160) {
+                if (rod != null && bot.ticks - rodSince > 160) rodBad.add(rodId);
+                rod = null; rodId = -1;
+                double bd = close ? 5 : 12;
+                for (Entity e : l.entitiesForRendering())
+                    if (e instanceof ItemEntity ie && ie.getItem().is(Items.BLAZE_ROD) && !rodBad.contains(e.getId()) && e.distanceTo(p) < bd) { bd = e.distanceTo(p); rod = e; }
+                if (rod != null) { rodId = rod.getId(); rodSince = bot.ticks; }
+            }
+            if (rod != null) {
+                info = "막대 줍는 중 (" + rods + "/" + want + ")";
+                bot.ctl.sneak = false;
+                if (rod.distanceTo(p) < 2.0 && Math.abs(rod.getY() - p.getY()) < 1.2) { bot.nav.stop(); bot.ctl.lookYaw(p, rod.position(), 20f); bot.ctl.fwd = true; }
+                else if (bot.nav.go(new Goal.Near(rod.blockPosition(), 1.0)) == Nav.R.FAILED) { bot.nav.stop(); rodBad.add(rodId); rodId = -1; }
+                return R.RUNNING;
+            }
+        }
         if (!close) {
             for (Entity e : l.entitiesForRendering()) {
-                if (e instanceof ItemEntity ie && ie.getItem().is(Items.BLAZE_ROD) && ie.distanceTo(p) < 12) {
-                    info = "막대 줍는 중 (" + rods + "/" + want + ")";
-                    if (ie.distanceTo(p) < 2.5) { bot.nav.stop(); bot.ctl.lookYaw(p, ie.position(), 20f); bot.ctl.fwd = true; }
-                    else { Nav.R r = bot.nav.go(new Goal.Near(ie.blockPosition(), 1.0)); if (r == Nav.R.FAILED) bot.nav.stop(); }
-                    return R.RUNNING;
-                }
                 if (e instanceof net.minecraft.world.entity.projectile.AbstractArrow a && a.getOwner() == p && a.getDeltaMovement().lengthSqr() < 0.001
                         && a.distanceTo(p) < 8 && a.pickup == net.minecraft.world.entity.projectile.AbstractArrow.Pickup.ALLOWED) {
                     info = "땅에 꽂힌 화살 줍는 중";
