@@ -39,6 +39,75 @@ public class SmeltTask extends Task {
         this.count = count;
     }
 
+    // 화로 여러 개로 동시에 굽기 (22개를 화로 하나로 구우면 220초, 4개면 60초)
+    private final java.util.List<BlockPos> multi = new java.util.ArrayList<>();
+    private int multiN = -1, loaded, share, collectAt, collectIdx, mTicks;
+    private boolean pickPhase;
+
+    private S multiTick(Bot bot, LocalPlayer p, ClientLevel l) {
+        if (++mTicks > 20 * 60 * 4) { bot.log("화로 여러 개로 굽기 시간 초과"); multiN = 1; if (p.containerMenu != p.inventoryMenu) p.closeContainer(); return S.RUNNING; }
+        if (Inv.count(p, Items.FURNACE) + multi.size() < multiN && loaded == 0) {
+            sub = new CraftTask(Items.FURNACE, multiN - multi.size());
+            return S.RUNNING;
+        }
+        if (multi.size() < multiN) {
+            detail = "화로 여러 개 놓는 중 (" + multi.size() + "/" + multiN + ")";
+            BlockPos b = Placer.placeNear(bot, Items.FURNACE);
+            if (b != null) { multi.add(b); wait = 2; tries = 0; }
+            else if (++tries > 60) { tries = 0; if (multi.isEmpty()) multiN = 1; else multiN = multi.size(); }
+            return S.RUNNING;
+        }
+        if (loaded < multiN) {
+            detail = "화로 " + (loaded + 1) + "/" + multiN + "에 재료 넣는 중";
+            if (!(p.containerMenu instanceof AbstractFurnaceMenu fm)) { Placer.open(bot, multi.get(loaded)); wait = 3; return S.RUNNING; }
+            if (loaded == 0) share = (int) Math.ceil(Math.min(count - Inv.count(p, output), Inv.count(p, input)) / (double) multiN);
+            put(p, input, 0, share);
+            int in = fm.getSlot(0).getItem().getCount();
+            if (Inv.count(p, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL)) > 0) put(p, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL), 1, (int) Math.ceil(in / 8.0));
+            else put(p, fuel(), 1, (int) Math.ceil(in / 1.5));
+            p.closeContainer();
+            loaded++;
+            wait = 3;
+            collectAt = bot.ticks + share * 200 - (multiN - 1) * 8 + 10;
+            return S.RUNNING;
+        }
+        if (bot.ticks < collectAt) { detail = "화로 " + multiN + "개로 동시에 굽는 중 (" + (collectAt - bot.ticks) / 20 + "초)"; return S.RUNNING; }
+        if (collectIdx >= multiN) {
+            // 남은 게 있으면 보통 방법으로 마저
+            multiN = 1; done = Inv.count(p, output) >= count || Inv.count(p, input) == 0; return S.RUNNING;
+        }
+        BlockPos fb = multi.get(collectIdx);
+        if (!pickPhase) {
+            detail = "구운 것 꺼내는 중 (" + (collectIdx + 1) + "/" + multiN + ")";
+            if (!l.getBlockState(fb).is(Blocks.FURNACE)) { collectIdx++; return S.RUNNING; }
+            if (Act.reach(p, new net.minecraft.world.phys.AABB(fb)) > 4.2) { if (bot.nav.go(new Goal.Reach(fb, 3.2)) == Nav.R.FAILED) { bot.nav.stop(); collectIdx++; } return S.RUNNING; }
+            if (!(p.containerMenu instanceof AbstractFurnaceMenu fm)) { bot.nav.stop(); Placer.open(bot, fb); wait = 3; return S.RUNNING; }
+            if (!fm.getSlot(0).getItem().isEmpty() && fm.isLit()) return S.RUNNING;
+            for (int sl = 0; sl <= 2; sl++) if (!fm.getSlot(sl).getItem().isEmpty()) Clicks.click(p, sl, 0, ClickType.QUICK_MOVE);
+            p.closeContainer();
+            // 화로는 하나만 다시 챙기고 나머지는 버려 둠 (조약돌 8개라 캐는 시간이 더 아까움)
+            if (collectIdx == 0) { pickPhase = true; pickTicks = 0; } else collectIdx++;
+            wait = 2;
+            return S.RUNNING;
+        }
+        if (++pickTicks > 80 || Placer.pickUp(bot, fb, Blocks.FURNACE, Items.FURNACE)) { pickPhase = false; collectIdx++; }
+        return S.RUNNING;
+    }
+
+    private static void put(LocalPlayer p, Predicate<ItemStack> f, int slot, int n) {
+        while (n > 0) {
+            int src = Clicks.findInvSlot(p, f);
+            if (src < 0) return;
+            Clicks.click(p, src, 0, ClickType.PICKUP);
+            int k = Math.min(n, p.containerMenu.getCarried().getCount());
+            if (k <= 0) return;
+            for (int i = 0; i < k; i++) Clicks.click(p, slot, 1, ClickType.PICKUP);
+            n -= k;
+            Clicks.click(p, src, 0, ClickType.PICKUP);
+            Clicks.dropCarried(p);
+        }
+    }
+
     @Override public String name() { return "굽기"; }
     @Override public String detail() { return sub != null ? sub.detail() : detail; }
 
@@ -59,6 +128,15 @@ public class SmeltTask extends Task {
         }
         int have = Inv.count(p, output);
         if (wait > 0) { wait--; return S.RUNNING; }
+        if (multiN < 0) {
+            int items = Math.min(count - have, Inv.count(p, input));
+            int coal = Inv.count(p, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL));
+            int cobble = Math.max(Inv.count(p, Items.COBBLESTONE), Inv.count(p, Items.COBBLED_DEEPSLATE));
+            multiN = Math.min(Math.min(4, (items + 5) / 6), Math.min(coal, Inv.count(p, Items.FURNACE) + cobble / 8));
+            // 양털·고기처럼 종류가 섞이면 한 칸에 안 들어가므로 하나로
+            if (multiN > 1 && p.containerMenu == p.inventoryMenu) bot.log("화로 " + multiN + "개로 동시에 굽기 (" + items + "개)");
+        }
+        if (multiN > 1) return multiTick(bot, p, l);
         if (!(p.containerMenu instanceof AbstractFurnaceMenu fm)) {
             if (have >= count || done) {
                 if (placed != null && ++pickTicks < 100) {

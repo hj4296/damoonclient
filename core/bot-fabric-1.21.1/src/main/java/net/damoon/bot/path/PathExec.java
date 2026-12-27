@@ -62,6 +62,15 @@ public final class PathExec {
         Ctl c = bot.ctl;
         BlockPos f = feet(p);
 
+        // 곧게 뚫린 길은 중간 칸을 건너뛰고 직선으로 달리기 점프 (걷기 4.3 → 달리기 점프 약 7칸/초)
+        if (cutTo > i) {
+            R r = runCut(bot, p, l, f);
+            if (r != null) return r;
+        } else if (i + 5 < path.size() && p.onGround() && !p.isInWater() && p.getFoodData().getFoodLevel() > 6 && at(f, path.get(i))) {
+            cutTo = findCut(p, l);
+            if (cutTo > i) { cutTicks = 0; Act.stopDig(bot); R r = runCut(bot, p, l, f); if (r != null) return r; }
+        }
+
         // 도착 확인 (앞의 몇 칸까지 건너뛰기 허용)
         for (int j = Math.min(path.size() - 1, i + 4); j > i; j--) {
             Node n = path.get(j);
@@ -181,6 +190,66 @@ public final class PathExec {
             } else stuckChecks = 0;
             lastPos = now;
         }
+        return R.RUNNING;
+    }
+
+    private int cutTo = -1, cutTicks;
+
+    private int findCut(LocalPlayer p, Level l) {
+        int end = i;
+        int y = path.get(i).y;
+        for (int j = i + 1; j < path.size() && j <= i + 28; j++) {
+            Node n = path.get(j);
+            if (n.y != y || (n.move != Move.WALK && n.move != Move.DIAG) || n.breaks.length > 0 || n.place != Long.MIN_VALUE) break;
+            end = j;
+        }
+        for (int j = end; j >= i + 5; j -= 2)
+            if (lineClear(l, p.getX(), p.getZ(), path.get(j).x + 0.5, path.get(j).z + 0.5, y)) return j;
+        return -1;
+    }
+
+    /** 몸 폭만큼의 직선 통로에 바닥이 있고 머리 위 3칸이 비었는지 (용암·물·낭떠러지 옆이면 안 됨) */
+    private static boolean lineClear(Level l, double x0, double z0, double x1, double z1, int y) {
+        double dx = x1 - x0, dz = z1 - z0, len = Math.sqrt(dx * dx + dz * dz);
+        if (len < 0.01) return true;
+        dx /= len; dz /= len;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (double t = 0; t <= len; t += 0.4) for (int side = -1; side <= 1; side++) {
+            int x = Mth.floor(x0 + dx * t - dz * side * 0.42), z = Mth.floor(z0 + dz * t + dx * side * 0.42);
+            m.set(x, y - 1, z);
+            BlockState fl = l.getBlockState(m);
+            if (!BlockUtil.floor(l, x, y - 1, z, fl) || BlockUtil.hurts(fl) || !fl.getFluidState().isEmpty()) return false;
+            for (int h = 0; h <= 2; h++) {
+                m.set(x, y + h, z);
+                BlockState b = l.getBlockState(m);
+                if (!BlockUtil.passable(l, x, y + h, z, b) || BlockUtil.hurts(b) || !b.getFluidState().isEmpty() || b.is(net.minecraft.world.level.block.Blocks.COBWEB)) return false;
+            }
+        }
+        return true;
+    }
+
+    private R runCut(Bot bot, LocalPlayer p, Level l, BlockPos f) {
+        Node t = path.get(cutTo);
+        double d = hdist(p, t);
+        boolean drift = p.onGround() && (Math.abs(p.getY() - t.y) > 0.6 || (++cutTicks % 5 == 0 && !lineClear(l, p.getX(), p.getZ(), t.x + 0.5, t.z + 0.5, t.y)));
+        if (d < 0.9 || drift || cutTicks > 200) {
+            // 끝났거나 밀려났으면 가장 가까운 칸부터 이어 감
+            int near = -1; double nd = 1.3;
+            for (int j = i; j <= Math.min(path.size() - 1, cutTo + 1); j++) { double h = hdist(p, path.get(j)); if (h < nd) { nd = h; near = j; } }
+            if (d < 0.9) near = cutTo;
+            cutTo = -1;
+            moveTicks = 0; stuckChecks = 0;
+            if (near < 0) { why = "달리다 길에서 벗어남"; return R.FAILED; }
+            i = near;
+            return i >= path.size() - 1 && settled(p) ? R.DONE : null;
+        }
+        float yaw = (float) (Mth.atan2(t.z + 0.5 - p.getZ(), t.x + 0.5 - p.getX()) * (180.0 / Math.PI)) - 90f;
+        bot.ctl.look(yaw, 10f);
+        float diff = Math.abs(Mth.wrapDegrees(yaw - p.getYRot()));
+        if (diff > 45) return R.RUNNING;
+        bot.ctl.fwd = true;
+        bot.ctl.sprint = diff < 20;
+        if (p.onGround() && p.isSprinting() && diff < 10 && d > 5.2) bot.ctl.jump = true;
         return R.RUNNING;
     }
 

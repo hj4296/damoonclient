@@ -65,12 +65,18 @@ public class StrongholdTask extends Task {
         // 포털이 이미 열렸으면 끝 (EndGameTask가 들어감)
         if (Scan.nearest(l, f, 3, l.getMinBuildHeight(), 80, s -> s.is(Blocks.END_PORTAL), null) != null) return S.DONE;
 
+        // 요새 근처에 오면 파이레이: 좀벌레 스포너(포털 방에만 있음)가 있는 쪽을 찾음
+        if (guess != null && room == null && Math.hypot(guess.x - p.getX(), guess.z - p.getZ()) < 140) {
+            BlockPos sp = net.damoon.bot.PieRay.find(bot, net.minecraft.world.entity.EntityType.SILVERFISH);
+            if (sp != null && bot.ticks % 5 == 0) room = Scan.nearest(l, sp, 1, sp.getY() - 8, sp.getY() + 8, s -> s.is(Blocks.END_PORTAL_FRAME), null);
+            if (room != null) bot.log("파이레이로 포털 방 발견: " + room.toShortString());
+        }
         // 포털 방이 보이면 → 거기로
-        if (room == null) {
-            room = Scan.nearest(l, f, 5, l.getMinBuildHeight(), 70, s -> s.is(Blocks.END_PORTAL_FRAME), null);
+        if (room == null && bot.ticks % 10 == 0) {
+            room = Scan.nearest(l, f, 8, l.getMinBuildHeight(), 70, s -> s.is(Blocks.END_PORTAL_FRAME), null);
             if (room != null) bot.log("엔드 포털 틀 발견: " + room.toShortString());
         }
-        if (room != null) return gotoRoom(bot, p, l, f);
+        if (room != null) { net.damoon.bot.PieRay.hide(bot); return gotoRoom(bot, p, l, f); }
 
         // 엔더의 눈 던지기 중이면 지켜보기
         if (throwState == 1) return watchEye(bot, p, l);

@@ -113,7 +113,7 @@ public final class Ctl {
 
     private float ease(float d) {
         if (Math.abs(d) < 1.5f) return d;
-        float step = d * 0.55f;
+        float step = d * 0.8f;
         return Mth.clamp(step, -speed, speed);
     }
 

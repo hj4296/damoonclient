@@ -348,6 +348,10 @@ public final class Bot {
                         public String detail() { return trap.info; }
                         public S tick(Bot b) { return Inv.count(b.p(), net.minecraft.world.item.Items.ENDER_PEARL) >= 6 ? S.DONE : (trap.tick(b) == EnderTrap.R.NONE ? S.RUNNING : S.RUNNING); }
                     });
+                    case "lavaportal" -> start(net.damoon.bot.task.LavaPortalTask::new);
+                    case "smelt" -> start(() -> new net.damoon.bot.task.SmeltTask(Inv.is(net.minecraft.world.item.Items.RAW_IRON), net.minecraft.world.item.Items.IRON_INGOT, 22));
+                    case "stronghold" -> start(net.damoon.bot.task.StrongholdTask::new);
+                    case "nether" -> start(net.damoon.bot.task.NetherTask::new);
                     case "idle" -> start(() -> new net.damoon.bot.task.Task() {
                         public String name() { return "대기 (반사 행동만)"; }
                         public S tick(Bot b) { return S.RUNNING; }
