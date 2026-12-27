@@ -97,6 +97,13 @@ public final class Bot {
 
     private void trackDamage() {
         var p = mc().player;
+        // 엔드에서 발밑이 허공일 때 움직임을 남김 (공허로 떨어진 원인 찾기)
+        if (p.level().dimension() == net.minecraft.world.level.Level.END && ticks % 3 == 0) {
+            boolean floor = false;
+            for (int d = 1; d < 12 && !floor; d++) floor = !p.level().getBlockState(p.blockPosition().below(d)).isAir();
+            if (!floor) dbg(String.format("허공 위 %.2f %.2f %.2f 땅=%s 속도 %.2f %.2f %.2f 키 %s%s%s%s%s 길 %s 반응 %s", p.getX(), p.getY(), p.getZ(), p.onGround(), p.getDeltaMovement().x, p.getDeltaMovement().y, p.getDeltaMovement().z,
+                    ctl.fwd ? "앞" : "", ctl.back ? "뒤" : "", ctl.sneak ? "웅크" : "", ctl.jump ? "점프" : "", ctl.sprint ? "달리기" : "", nav.info, reflex.doing));
+        }
         float hp = p.getHealth();
         if (lastHp >= 0 && hp < lastHp - 0.01f) {
             var src = p.getLastDamageSource();
