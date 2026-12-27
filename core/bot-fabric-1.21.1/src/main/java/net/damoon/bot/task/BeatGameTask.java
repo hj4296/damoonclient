@@ -594,7 +594,11 @@ public class BeatGameTask extends Task {
             if (hunterFood == null) hunterFood = new Hunter(Hunter.foodAnimals(), s -> s.has(net.minecraft.core.component.DataComponents.FOOD) || s.is(Items.LEATHER) || s.is(Items.FEATHER) || s.is(Items.WHITE_WOOL));
             Hunter.R r = hunterFood.tick(bot);
             detail = hunterFood.info;
-            if (r == Hunter.R.NONE) { fail(bot, "hunt", 20 * 60); bot.nav.stop(); }
+            if (r == Hunter.R.NONE) {
+                // 땅속에 내려가기 전에 음식이 하나도 없으면 1분 반까지는 동물을 찾아다님 (굶은 채 내려갔다가 4분 걸려 다시 올라오던 문제)
+                if (SPEEDRUN && food < 2 && tier < 3 && earlyFood < 20 * 90 && !BedTask.dark(l) && l.canSeeSky(PathExec.feet(p).above())) { earlyFood++; return explore(bot, "동물"); }
+                fail(bot, "hunt", 20 * 60); bot.nav.stop();
+            }
             return S.RUNNING;
         }
         // (화로 1개로 7개를 구우며 70초 서 있지 않게: 돌이 모여 화로 4개를 만들 수 있을 때 한꺼번에. 배가 고프면 바로)
@@ -637,7 +641,11 @@ public class BeatGameTask extends Task {
         }
         // (스피드런: 바지는 건너뜀 — 철 7개·캐는 시간을 아낌)
         Item[] gear = {Items.IRON_PICKAXE, Items.IRON_SWORD, Items.SHIELD, Items.BUCKET, Items.IRON_CHESTPLATE, Items.IRON_BOOTS};
+        // 꼭 필요한 것(부싯돌과 부시 1, 예비 방패 1, 두 번째 양동이 3)에 쓸 철은 남겨 두고, 모자라면 부츠를 건너뜀
+        int ironKeep = (Inv.has(p, Items.FLINT_AND_STEEL) ? 0 : 1) + (Inv.count(p, Items.SHIELD) < 2 ? 1 : 0)
+                + 3 * Math.max(0, 2 - Inv.count(p, Items.BUCKET) - Inv.count(p, Items.WATER_BUCKET) - Inv.count(p, Items.LAVA_BUCKET));
         for (Item g : gear) {
+            if (SPEEDRUN && g == Items.IRON_BOOTS && Inv.count(p, Items.IRON_INGOT) < 4 + ironKeep) continue;
             if (g == Items.SHIELD && p.getOffhandItem().is(Items.SHIELD)) continue;
             if (g == Items.SHIELD && Inv.count(p, s2 -> s2.is(ItemTags.PLANKS)) < 6) {
                 if (Inv.count(p, logs) >= 2 && !cool(bot, "shieldplanks")) {
@@ -716,12 +724,18 @@ public class BeatGameTask extends Task {
             if (ba != null) return ba;
             // ---- 7. 네더 준비: 금 투구(피글린), 부싯돌, 흑요석, 포털 ----
             // (금 투구는 스피드런에서도 꼭 챙김: 없으면 피글린 여럿이 금칼로 한 대 6.7씩 때려 죽음 — 대신 4분 넘게 못 찾으면 건너뜀)
-            if (!Inv.has(p, Items.GOLDEN_HELMET) && !worn(p, Items.GOLDEN_HELMET) && !cool(bot, "gold")) {
+            // (스피드런: 금광석이 36칸 안에 있을 때만. 먹을 게 거의 없으면 금보다 사냥이 먼저)
+            if (SPEEDRUN && goldTicks == 0 && !cool(bot, "gold") && Inv.count(p, Items.GOLD_INGOT) + Inv.count(p, Items.RAW_GOLD) == 0) {
+                BlockPos gf = PathExec.feet(p);
+                BlockPos ore = net.damoon.bot.Scan.nearest(l, gf, 2, gf.getY() - 36, gf.getY() + 20, st -> st.is(Blocks.GOLD_ORE) || st.is(Blocks.DEEPSLATE_GOLD_ORE), b -> b.distSqr(gf) < 36 * 36);
+                if (ore == null) { fail(bot, "gold", 20 * 60 * 30); bot.log("가까운 금이 없음 → 금 투구 없이 감"); }
+            }
+            if (!Inv.has(p, Items.GOLDEN_HELMET) && !worn(p, Items.GOLDEN_HELMET) && !cool(bot, "gold") && (!SPEEDRUN || foodCount(p) >= 3)) {
                 int gold = Inv.count(p, Items.GOLD_INGOT) + Inv.count(p, Items.RAW_GOLD);
                 if (gold < 5) {
                     stage = "7. 금 캐기 (" + gold + "/5) — 피글린이 공격하지 않게";
                     S r = mineDeep(bot, "gold", st -> st.is(Blocks.GOLD_ORE) || st.is(Blocks.DEEPSLATE_GOLD_ORE), is(Items.RAW_GOLD), Inv.count(p, Items.RAW_GOLD) + 5 - gold, -16);
-                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? gold > 0 ? 4 : 1.4 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
+                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? gold > 0 ? 2 : 1.2 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
                     return r;
                 }
                 if (Inv.count(p, Items.RAW_GOLD) > 0) {
@@ -773,6 +787,10 @@ public class BeatGameTask extends Task {
                 if (Inv.count(p, Items.IRON_INGOT) < 1 && Inv.count(p, Items.RAW_IRON) > 0) {
                     stage = "7. 철 굽기";
                     return run(bot, "smeltiron2", () -> new SmeltTask(is(Items.RAW_IRON), Items.IRON_INGOT, 1));
+                }
+                if (Inv.count(p, Items.IRON_INGOT) < 1) {
+                    stage = "7. 부시용 철 캐기";
+                    return mineDeep(bot, "iron", st -> st.is(Blocks.IRON_ORE) || st.is(Blocks.DEEPSLATE_IRON_ORE), is(Items.RAW_IRON), 1, 16);
                 }
                 stage = "7. 부싯돌과 부시";
                 return run(bot, "fns", () -> new CraftTask(Items.FLINT_AND_STEEL, 1));
@@ -1275,7 +1293,7 @@ public class BeatGameTask extends Task {
     /** 마지막 몇 개가 멀리 있으면 그만큼 목표를 낮춤 (철 1개 찾느라 3분 쓰지 않게). 갑옷 조각 하나를 덜 만들 뿐 */
     private static int ironLess;
     { ironLess = 0; }
-    private int ironSlow, ironLast;
+    private int ironSlow, ironLast, earlyFood;
 
     private static int ironGoal(LocalPlayer p) {
         boolean geared = SPEEDRUN && worn(p, Items.IRON_CHESTPLATE) && (Inv.has(p, Items.IRON_PICKAXE) || Inv.has(p, Items.DIAMOND_PICKAXE)) && Inv.has(p, Items.IRON_SWORD);
