@@ -40,6 +40,8 @@ public class StrongholdTask extends Task {
     private Digger digger;
     private BlockPos room;
     private String detail = "";
+    private CraftTask boatCraft;
+    private boolean boatTried;
 
     /** 이미 포털 틀에 끼운 눈 개수 (방을 찾았을 때만) */
     public int placedEyes(ClientLevel l) {
@@ -61,6 +63,12 @@ public class StrongholdTask extends Task {
         ClientLevel l = bot.level();
         if (wait > 0) { wait--; return S.RUNNING; }
         BlockPos f = PathExec.feet(p);
+        // 먼 길에 바다가 있을 수 있으니 보트를 챙김
+        if (boatCraft != null) { if (boatCraft.tick(bot) == S.RUNNING) { detail = "보트 만드는 중"; return S.RUNNING; } boatCraft = null; }
+        else if (!boatTried && room == null && p.onGround()) {
+            boatTried = true;
+            if (!net.damoon.bot.EnderTrap.hasBoat(p) && net.damoon.bot.EnderTrap.boatFor(p) != null) boatCraft = new CraftTask(net.damoon.bot.EnderTrap.boatFor(p), 1);
+        }
 
         // 포털이 이미 열렸으면 끝 (EndGameTask가 들어감)
         if (Scan.nearest(l, f, 3, l.getMinBuildHeight(), 80, s -> s.is(Blocks.END_PORTAL), null) != null) return S.DONE;
@@ -89,6 +97,7 @@ public class StrongholdTask extends Task {
                 if (r == Nav.R.FAILED) bot.nav.stop();
                 return S.RUNNING;
             }
+            if (p.isPassenger()) { bot.ctl.sneak = true; return S.RUNNING; }
             // 도착했는데 틀이 안 보이면 계단식으로 파 내려가며 찾음
             detail = "요새를 찾아 파 내려가는 중";
             if (digger == null) digger = new Digger(Direction.fromYRot(p.getYRot()));
@@ -113,7 +122,9 @@ public class StrongholdTask extends Task {
         detail = "엔더의 눈 던지는 중";
         if (!Inv.select(p, Inv.is(Items.ENDER_EYE))) return S.FAILED;
         bot.nav.stop();
-        if (!p.onGround()) return S.RUNNING;
+        if (p.isPassenger()) ; // 보트에 탄 채로 던짐
+        else if (p.isInWater()) bot.ctl.jump = true; // 물 위에서는 떠서 던짐
+        else if (!p.onGround()) return S.RUNNING;
         bot.ctl.look(p.getYRot(), -15f);
         if (!bot.ctl.aimed(p, 3)) return S.RUNNING;
         Minecraft.getInstance().gameMode.useItem(p, InteractionHand.MAIN_HAND);
@@ -137,7 +148,7 @@ public class StrongholdTask extends Task {
             if (throwTicks == 25) {
                 Vec3 d = eye.position().subtract(eyeStart);
                 Vec3 dir = new Vec3(d.x, 0, d.z).normalize();
-                if (dir.lengthSqr() > 0.5) recordLine(bot, p.position(), dir);
+                if (dir.lengthSqr() > 0.5) recordLine(bot, eyeStart, dir);
             }
             return S.RUNNING;
         }
@@ -163,8 +174,8 @@ public class StrongholdTask extends Task {
         if (line1o == null) {
             line1o = o;
             line1d = d;
-            // 옆으로 비켜서 두 번째로 던짐 (진행 방향에 수직으로 120칸)
-            Vec3 side = new Vec3(-d.z, 0, d.x).scale(120).add(d.scale(150));
+            // 눈의 위치는 소수점까지 정확히 읽히므로 옆으로 48칸만 비켜도 교점이 정확함 (앞으로 가는 만큼은 어차피 갈 길)
+            Vec3 side = new Vec3(-d.z, 0, d.x).scale(48).add(d.scale(90));
             travelTo = BlockPos.containing(o.add(side));
             bot.log(String.format("첫 번째 눈: 방향 (%.2f, %.2f)", d.x, d.z));
         } else if (line2o == null) {
@@ -172,7 +183,7 @@ public class StrongholdTask extends Task {
             line2d = d;
             // 두 직선의 교점
             double den = line1d.x * line2d.z - line1d.z * line2d.x;
-            if (Math.abs(den) < 0.05) {
+            if (Math.abs(den) < 0.004) {
                 bot.log("두 방향이 거의 평행 → 다시 던짐");
                 line2o = null;
                 travelTo = BlockPos.containing(o.add(new Vec3(-d.z, 0, d.x).scale(150)));

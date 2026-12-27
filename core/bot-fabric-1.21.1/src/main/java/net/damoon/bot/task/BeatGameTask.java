@@ -593,7 +593,7 @@ public class BeatGameTask extends Task {
             if (r == Hunter.R.NONE) { fail(bot, "hunt", 20 * 60); bot.nav.stop(); }
             return S.RUNNING;
         }
-        if (raw >= 4 && hasFuel(p) && !cool(bot, "cook")) {
+        if (raw >= 4 && food < 12 && hasFuel(p) && !cool(bot, "cook")) {
             stage = "3. 고기 굽기";
             Item out = cookedFor(p);
             int want = Inv.count(p, out) + Math.min(raw, 16);

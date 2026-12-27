@@ -43,6 +43,16 @@ public final class Reflex {
     public int ignoreEndermenUntil;
     /** 3칸 기둥 위에서 엔더맨 사냥 중 (땅의 근접 몹은 못 닿음): 싸움·탑·터틀 반사를 끔 */
     public int perchUntil;
+    /** 침대 폭격 자리에 서 있음: 드래곤이 내려앉는 동안은 방패·먹기보다 폭격이 먼저 */
+    public boolean bedReady;
+
+    private boolean bombing() {
+        if (!bedReady || bot.level() == null || bot.level().dimension() != net.minecraft.world.level.Level.END) return false;
+        if (bot.p().getHealth() < 7) return false;
+        for (Entity e : bot.level().entitiesForRendering())
+            if (e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon d && d.isAlive()) return BedBomb.near(d);
+        return false;
+    }
 
     /** 배고픔이 덜 찼으면 먹기 시작 (시작했으면 true) */
     public boolean startEatIfNeeded() {
@@ -66,6 +76,7 @@ public final class Reflex {
 
     public boolean tick() {
         LocalPlayer p = bot.p();
+        if (bombing()) { eating = false; doing = ""; return false; }
         doing = "";
         if (p.containerMenu != p.inventoryMenu) {
             // 제작대·화로 창을 연 채로 맞고 있으면(뒤에서 좀비 등) 창을 닫고 싸움

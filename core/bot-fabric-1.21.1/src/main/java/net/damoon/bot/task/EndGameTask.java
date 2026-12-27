@@ -68,6 +68,8 @@ public class EndGameTask extends Task {
     private final Set<Long> towerTried = new HashSet<>();
 
     private boolean wasInEnd;
+    private final net.damoon.bot.BedBomb bed = new net.damoon.bot.BedBomb();
+    private boolean bombing;
     private boolean reachedCenter;
     private Miner gather;
     private int equipTick;
@@ -168,6 +170,15 @@ public class EndGameTask extends Task {
                 return S.RUNNING;
             }
         }
+
+        // 침대가 넉넉하면 크리스탈을 건너뛰고 내려앉았을 때 침대로 끝냄 (남은 체력에 비해 모자라면 원래 방법)
+        if (dragon != null && (bombing || net.damoon.bot.BedBomb.beds(p) >= 4) && net.damoon.bot.BedBomb.beds(p) > 0) {
+            bombing = true;
+            boolean on = bed.tick(bot, dragon);
+            detail = bed.info;
+            if (on) return S.RUNNING;
+        }
+        bot.reflex.building = false;
 
         if (!crystals.isEmpty()) {
             return crystals(bot, p, l, crystals);
