@@ -209,6 +209,24 @@ public class EndGameTask extends Task {
             return S.RUNNING;
         }
         detail = "엔드 포털로 들어가는 중";
+        double hd = Math.hypot(portal.getX() + 0.5 - p.getX(), portal.getZ() + 0.5 - p.getZ());
+        if (hd < 2.2 && p.getY() >= portal.getY() + 0.3 && p.getY() < portal.getY() + 2.5) {
+            // 틀 위에 걸쳐 서면 '도착'으로 보여 멈춰 있던 문제 → 포털 안쪽으로 곧장 걸어 떨어짐
+            bot.nav.stop();
+            BlockPos in = portal;
+            double best = -1;
+            for (BlockPos q : BlockPos.betweenClosed(portal.offset(-2, 0, -2), portal.offset(2, 0, 2))) {
+                if (!l.getBlockState(q).is(Blocks.END_PORTAL)) continue;
+                int n = 0;
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) if (l.getBlockState(q.relative(d)).is(Blocks.END_PORTAL)) n++;
+                if (n > best) { best = n; in = q.immutable(); }
+            }
+            bot.pathDriving = true;
+            bot.ctl.speed = 90f;
+            bot.ctl.lookYaw(p, Vec3.atCenterOf(in), 30f);
+            bot.ctl.fwd = true;
+            return S.RUNNING;
+        }
         Nav.R r = bot.nav.go(new Goal.Block(portal.getX(), portal.getY(), portal.getZ(), true));
         if (r == Nav.R.FAILED) {
             bot.nav.stop();

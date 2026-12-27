@@ -165,13 +165,15 @@ public final class Miner {
     /** 위아래로 몇 칸까지 찾을지 */
     public int below = 8, above = 10;
     public int chunks = 2;
+    /** 광맥 크기까지 따져 고름. 이 깊이보다 10칸 넘게 위인데 근처가 빈약하면 못 찾은 것으로 봐서 더 깊이 내려가게 함 */
+    public int deepY = Integer.MIN_VALUE;
     /** 몇 번 연속 못 찾으면 실패로 볼지 (탐험 중 다시 볼 땐 빨리) */
     public int failAfter = 6;
 
     private BlockPos find(LocalPlayer p, ClientLevel l) {
         BlockPos c = PathExec.feet(p);
         int lo = Math.max(minY, c.getY() - below), hi = c.getY() + above;
-        java.util.List<BlockPos> cands = Scan.find(l, c, chunks, lo, hi, block, q -> !bad.contains(q.asLong()) && globalBad.getOrDefault(q.asLong(), Integer.MIN_VALUE) < nowTicks, 40);
+        java.util.List<BlockPos> cands = Scan.find(l, c, chunks, lo, hi, block, q -> !bad.contains(q.asLong()) && globalBad.getOrDefault(q.asLong(), Integer.MIN_VALUE) < nowTicks, deepY == Integer.MIN_VALUE ? 40 : 160);
         BlockPos best = null;
         double bs = 1e9;
         for (BlockPos m : cands) {
@@ -192,8 +194,16 @@ public final class Miner {
             for (Direction d : Direction.values()) if (l.getBlockState(m.relative(d)).isAir()) { exposed = true; break; }
             double dx = m.getX() - c.getX(), dy = m.getY() - c.getY(), dz = m.getZ() - c.getZ();
             double score = Math.sqrt(dx * dx + dz * dz + dy * dy * 3.0) + (exposed ? 0 : 5) + (dy < -2 ? 4 : 0);
+            if (deepY != Integer.MIN_VALUE) {
+                // 광석 하나당 걸리는 거리로 비교 (한 개짜리보다 조금 멀어도 여러 개 붙은 광맥)
+                int n = 0;
+                for (BlockPos q : cands) if (Math.abs(q.getX() - m.getX()) <= 3 && Math.abs(q.getY() - m.getY()) <= 3 && Math.abs(q.getZ() - m.getZ()) <= 3) n++;
+                double d = Math.sqrt(dx * dx + dz * dz + dy * dy * (dy > 0 ? 3.0 : 1.3)) + (exposed ? 0 : 2);
+                score = (d + 2) / Math.min(n, 6);
+            }
             if (score < bs) { bs = score; best = m; }
         }
+        if (deepY != Integer.MIN_VALUE && bs > 6 && c.getY() > deepY + 10) return null;
         return best;
     }
 

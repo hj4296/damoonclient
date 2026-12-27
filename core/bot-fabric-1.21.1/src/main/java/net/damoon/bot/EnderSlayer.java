@@ -629,7 +629,7 @@ public final class EnderSlayer {
         Entity t = target >= 0 ? l.getEntity(target) : null;
         if (target >= 0 && t != null && !t.isAlive()) { kills++; bot.log("엔더맨 처치 " + kills + " (진주 " + Inv.count(p, Items.ENDER_PEARL) + ")"); t = null; target = -1; }
         if (near != null && (t == null || t != near && (t.distanceTo(p) > 6 || t instanceof EnderMan x && !x.isCreepy() && nd < 5))) { t = near; set(bot, t); }
-        if (t != null && bot.ticks - since > 20 * 20 && t.distanceTo(p) > 5) { ignore.put(target, bot.ticks + 20 * 30); t = null; }
+        if (t != null && bot.ticks - since > 20 * 10 && t.distanceTo(p) > 5) { ignore.put(target, bot.ticks + 20 * 30); t = null; }
         if (t == null) {
             double bd = 60;
             for (Entity e : l.entitiesForRendering()) {

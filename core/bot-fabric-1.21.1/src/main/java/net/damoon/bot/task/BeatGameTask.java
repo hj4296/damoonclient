@@ -1168,6 +1168,7 @@ public class BeatGameTask extends Task {
             miner.below = 24;
             miner.above = 16;
             miner.chunks = 2;
+            if (key.equals("iron")) miner.deepY = targetY;
             minerKey = key;
             bot.nav.stop();
         }
