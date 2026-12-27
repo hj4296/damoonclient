@@ -41,6 +41,8 @@ public final class Reflex {
     public final Tower tower = new Tower();
     /** 엔더맨 굴 안: 엔더맨은 굴이 상대하니 반사 행동은 무시 (이 틱까지) */
     public int ignoreEndermenUntil;
+    /** 3칸 기둥 위에서 엔더맨 사냥 중 (땅의 근접 몹은 못 닿음): 싸움·탑·터틀 반사를 끔 */
+    public int perchUntil;
 
     /** 배고픔이 덜 찼으면 먹기 시작 (시작했으면 true) */
     public boolean startEatIfNeeded() {
@@ -56,6 +58,7 @@ public final class Reflex {
         bot.ctl.use = !(p.isUsingItem() && !p.getUseItem().has(net.minecraft.core.component.DataComponents.FOOD));
         return true;
     }
+    private int boatClutch;
     private net.minecraft.core.BlockPos mlgWater;
     private int mlgTicks;
 
@@ -190,7 +193,8 @@ public final class Reflex {
             doing = "날아오는 " + proj.getName().getString() + " 방패로 막는 중";
             return true;
         }
-        boolean safe = turtle.sealed() || tower.active();
+        boolean perched = bot.ticks < perchUntil;
+        boolean safe = turtle.sealed() || tower.active() || perched;
         LivingEntity near = safe ? null : nearMelee(p, 4.5);
         if (eating && !safe) {
             LivingEntity n6 = nearMelee(p, 6.0);
@@ -489,8 +493,8 @@ public final class Reflex {
         if (Pearl.tick(bot)) return true;
 
         // 근접 몹이 여럿이면 기둥을 쌓고 올라가 위에서 싸움
-        if (tower.tick(bot, this)) return true;
-        if (!tower.active() && turtle.tick(bot, this, near)) return true;
+        if (!perched && tower.tick(bot, this)) return true;
+        if (!perched && !tower.active() && turtle.tick(bot, this, near)) return true;
 
         // 높은 곳에서 떨어지는 중이면 물 양동이로 착지 (MLG)
         if (!p.onGround() && !p.isInWater() && p.fallDistance > 4.5 && p.getDeltaMovement().y < -0.5
@@ -514,6 +518,30 @@ public final class Reflex {
                 }
             }
             return true;
+        }
+        // 보트 낙법: 물 양동이를 못 쓰는 곳(네더)·없을 때 — 땅에 닿기 직전 보트를 놓고 바로 올라탐 (탄 채로는 낙하 피해가 없음)
+        if (!p.onGround() && !p.isInWater() && !p.isPassenger() && p.fallDistance > 5.5 && p.getDeltaMovement().y < -0.6 && EnderTrap.hasBoat(p)) {
+            net.minecraft.world.entity.vehicle.Boat boat = null;
+            for (var e : bot.level().entitiesForRendering())
+                if (e instanceof net.minecraft.world.entity.vehicle.Boat b && b.distanceTo(p) < 4.5 && b.getPassengers().isEmpty()) { boat = b; break; }
+            bot.ctl.speed = 90f;
+            doing = "보트 낙법!";
+            if (boat != null) {
+                bot.ctl.lookAt(p, boat.position());
+                net.minecraft.client.Minecraft.getInstance().gameMode.interact(p, boat, net.minecraft.world.InteractionHand.MAIN_HAND);
+                if (boatClutch == 0) bot.log(String.format("보트 낙법! (%.0f칸 낙하)", p.fallDistance));
+                boatClutch = 40;
+                return true;
+            }
+            Inv.select(p, s -> s.getItem() instanceof net.minecraft.world.item.BoatItem);
+            bot.ctl.look(p.getYRot(), 90f);
+            if (p.getXRot() > 80 && p.getMainHandItem().getItem() instanceof net.minecraft.world.item.BoatItem)
+                net.minecraft.client.Minecraft.getInstance().gameMode.useItem(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+            return true;
+        }
+        if (boatClutch > 0) {
+            boatClutch--;
+            if (p.isPassenger()) { bot.ctl.sneak = p.getVehicle().onGround() || boatClutch < 20; doing = "보트에서 내리는 중"; return true; }
         }
         // 낙법에 쓴 물 다시 퍼 담기
         if (mlgWater != null) {
@@ -563,7 +591,7 @@ public final class Reflex {
         }
 
         // 가까운 적과 싸우기
-        LivingEntity threat = fightEnabled ? (near != null ? near : threat(p)) : null;
+        LivingEntity threat = fightEnabled && !perched ? (near != null ? near : threat(p)) : null;
         if (building && p.getHealth() > 9 && threat != null && Act.reach(p, threat.getBoundingBox()) > 3.0) threat = null;
         // 물러나는 중(할 일을 마치고 포털로, 방패 없이 피함)엔 칼이 닿는 적만 상대하고 나머지는 무시하고 길을 감
         if (retreat && threat != null && Act.reach(p, threat.getBoundingBox()) > 3.0) threat = null;

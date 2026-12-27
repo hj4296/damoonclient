@@ -862,7 +862,7 @@ public class EndGameTask extends Task {
             else if (r > 2.95 && p.onGround()) bot.ctl.fwd = true;
             // 점프 치명타 (앞으로 가며 뛰지 않게: 제자리 점프)
             if (p.onGround() && charge > 0.85f && r >= 2.5 && r <= 2.95) { bot.ctl.jump = true; bot.ctl.fwd = false; }
-            boolean falling = !p.onGround() && p.getDeltaMovement().y < -0.05;
+            boolean falling = !p.onGround() && p.fallDistance > 0.05f;
             if ((falling || charge >= 1f && p.onGround() && r > 2.6) && bot.ctl.aimed(p, 25) && r <= 3.0) {
                 if (Act.attack(bot, d.head, 0.95f) && falling) bot.log("치명타!");
             }

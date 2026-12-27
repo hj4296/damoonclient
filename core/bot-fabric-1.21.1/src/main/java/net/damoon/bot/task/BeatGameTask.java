@@ -138,7 +138,7 @@ public class BeatGameTask extends Task {
     // 스피드런 설정: 꼭 필요한 것만 (철 22개: 곡괭이·칼·방패·양동이·흉갑·부츠, 금 투구·우유 생략, 음식 12, 화살 24)
     static final boolean SPEEDRUN = true;
     private int portalPearlFails, netherPlankSince;
-    static final int IRON_TARGET = SPEEDRUN ? 22 : 35, NETHER_FOOD = SPEEDRUN ? 12 : 20, ARROWS = SPEEDRUN ? 24 : 48;
+    static final int IRON_TARGET = SPEEDRUN ? 26 : 35, NETHER_FOOD = SPEEDRUN ? 12 : 20, ARROWS = SPEEDRUN ? 24 : 48;
     private int surfaceY = Integer.MIN_VALUE, surfaceUntil, surfaceCool;
     private int caveDescY = Integer.MIN_VALUE, caveDescSince;
     private int shieldWoodSince;
@@ -675,7 +675,8 @@ public class BeatGameTask extends Task {
         boolean afterNether = bot.pastNether;
         if (!afterNether) {
             // ---- 6. 다이아몬드 ----
-            if (tier < 4) {
+            boolean cast = SPEEDRUN && !cool(bot, "lavaportal");
+            if (tier < 4 && !cast && Inv.count(p, Items.OBSIDIAN) < 10) {
                 int dia = Inv.count(p, Items.DIAMOND);
                 if (dia < 3) {
                     stage = "6. 다이아몬드 캐기 (" + dia + "/3)";
@@ -791,6 +792,11 @@ public class BeatGameTask extends Task {
                 Nav.R r = bot.nav.go(new Goal.Block(lit.getX(), lit.getY(), lit.getZ(), true));
                 if (r == Nav.R.FAILED) bot.nav.stop();
                 return S.RUNNING;
+            }
+            // ---- 양동이 포털: 용암 웅덩이에서 바로 주조 (다이아·흑요석 캐기 생략) ----
+            if (cast && tier < 4 || sub instanceof LavaPortalTask) {
+                S r = castPortal(bot, p, l);
+                if (r != null) return r;
             }
             int placedObs = portalTask != null ? portalTask.placedObsidian(l) : 0;
             if (Inv.count(p, Items.OBSIDIAN) + placedObs < 10 && !(sub instanceof PortalTask)) {
@@ -949,6 +955,72 @@ public class BeatGameTask extends Task {
         return S.RUNNING;
     }
 
+    private int castSince;
+
+    /** 물 양동이 + 빈 양동이 1개 이상 + 블록을 챙겨 용암 웅덩이로 가서 포털을 주조. null = 다른 방법으로 */
+    private S castPortal(Bot bot, LocalPlayer p, ClientLevel l) {
+        if (sub instanceof LavaPortalTask) { stage = "7. 양동이 포털"; return run(bot, "lavaportal", LavaPortalTask::new); }
+        if (castSince == 0) castSince = bot.ticks;
+        if (bot.ticks - castSince > 20 * 60 * 12) { castSince = 0; fail(bot, "lavaportal", 20 * 60 * 60); bot.log("양동이 포털을 못 만듦 → 다이아 곡괭이로"); return null; }
+        int buckets = Inv.count(p, Items.BUCKET) + Inv.count(p, Items.WATER_BUCKET) + Inv.count(p, Items.LAVA_BUCKET);
+        if (buckets < 2) {
+            if (Inv.count(p, Items.IRON_INGOT) >= 3 && !cool(bot, "bucketB")) { stage = "7. 양동이 하나 더"; int w = Inv.count(p, Items.BUCKET) + 1; return run(bot, "bucketB", () -> new CraftTask(Items.BUCKET, w)); }
+            stage = "7. 양동이용 철 캐기";
+            if (Inv.count(p, Items.RAW_IRON) + Inv.count(p, Items.IRON_INGOT) >= 3) return run(bot, "smeltB", () -> new SmeltTask(is(Items.RAW_IRON), Items.IRON_INGOT, 3));
+            return mineDeep(bot, "iron", st -> st.is(Blocks.IRON_ORE) || st.is(Blocks.DEEPSLATE_IRON_ORE), is(Items.RAW_IRON), Inv.count(p, Items.RAW_IRON) + 3, 16);
+        }
+        if (Inv.count(p, Inv.throwaway()) < 32) {
+            stage = "7. 거푸집용 돌 캐기";
+            return mine(bot, "stone", st -> st.is(Blocks.STONE) || st.is(Blocks.COBBLESTONE) || st.is(Blocks.DEEPSLATE),
+                    st -> st.is(Items.COBBLESTONE) || st.is(Items.COBBLED_DEEPSLATE), Inv.count(p, st -> st.is(Items.COBBLESTONE) || st.is(Items.COBBLED_DEEPSLATE)) + 34 - Inv.count(p, Inv.throwaway()), true, 10, 6);
+        }
+        if (!Inv.has(p, Items.WATER_BUCKET)) {
+            stage = "7. 물 양동이";
+            if (!cool(bot, "water7")) return run(bot, "water7", WaterTask::new);
+            BlockPos wf = PathExec.feet(p);
+            int top = l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, wf.getX(), wf.getZ());
+            if (surfaceTrip(bot, wf, top, underground(l, wf, top))) { detail = "물을 찾아 땅 위로"; return S.RUNNING; }
+            if (net.damoon.bot.Scan.nearest(l, wf, 4, wf.getY() - 24, wf.getY() + 24, st -> st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && st.getFluidState().isSource(),
+                    b -> l.getBlockState(b.above()).isAir()) != null) cooldown.remove("water7");
+            return explore(bot, "물");
+        }
+        if (bot.ticks % 20 == 0 || poolAt == null) poolAt = LavaPortalTask.pool(l, PathExec.feet(p), null);
+        if (poolAt != null && !cool(bot, "castTry")) {
+            stage = "7. 양동이 포털";
+            double d = Math.sqrt(poolAt.distSqr(p.blockPosition()));
+            if (d > 28) {
+                detail = "용암 웅덩이로 가는 중 (" + (int) d + "칸)";
+                if (bot.nav.go(new Goal.Near(poolAt, 14)) == Nav.R.FAILED) { bot.nav.stop(); fail(bot, "castTry", 20 * 20); }
+                return S.RUNNING;
+            }
+            S r = run(bot, "lavaportal", LavaPortalTask::new);
+            // 이 자리가 안 되면 잠깐 더 움직여 다른 웅덩이에서 다시
+            if (sub == null && cool(bot, "lavaportal")) { cooldown.remove("lavaportal"); fail(bot, "castTry", 20 * 15); }
+            return r;
+        }
+        stage = "7. 용암 웅덩이 찾기 (깊은 곳)";
+        return digDown(bot, p, -54, "용암을 찾아");
+    }
+
+    private BlockPos poolAt;
+
+    /** 목표 높이까지 계단으로 내려가고, 닿으면 굴을 파며 나아감 */
+    private S digDown(Bot bot, LocalPlayer p, int y, String why) {
+        if (digger == null) digger = new Digger(Direction.fromYRot(p.getYRot()));
+        BlockPos f = PathExec.feet(p);
+        if (bot.ticks % 400 == 0 && digger.recentTurns < 4) digger.recentTurns = 0;
+        if (digger.recentTurns >= 4) {
+            Nav.R nr = bot.nav.go(new Goal.Below(Math.max(y, f.getY() - 10)));
+            if (nr != Nav.R.RUNNING) { digger.recentTurns = 0; bot.nav.stop(); if (nr == Nav.R.FAILED) digger = new Digger(Direction.fromYRot(p.getYRot() + 90)); }
+            detail = why + " 동굴로 내려가는 중";
+        } else {
+            bot.nav.stop();
+            digger.tick(bot, f.getY() > y ? Digger.Mode.STAIRS : Digger.Mode.TUNNEL);
+            detail = why + " — " + digger.info;
+        }
+        return S.RUNNING;
+    }
+
     private int cowId = -1, milkTicks;
 
     /** 빈 양동이로 소 우유 받기 (소가 안 보이면 null → 잠시 뒤 다시) */
@@ -988,6 +1060,16 @@ public class BeatGameTask extends Task {
 
     /** 활과 화살 (블레이즈·엔드 수정 저격용). 없으면 null (다 했거나 못 구해서 미룸) */
     private S bowAndArrows(Bot bot, LocalPlayer p, ClientLevel l, String no) {
+        // 스피드런: 네더 가기 전엔 활 재료를 일부러 찾지 않음 (실이 있거나 거미가 가까이 보일 때만). 엔드 전에 챙김
+        if (SPEEDRUN && no.equals("7")) {
+            if (!Inv.has(p, Items.BOW) && Inv.count(p, Items.STRING) < 3) {
+                boolean spider = false;
+                for (var e : l.entitiesForRendering())
+                    if (e instanceof net.minecraft.world.entity.monster.Spider && e.distanceTo(p) < 20 && p.hasLineOfSight(e)) spider = true;
+                if (!spider) return null;
+            }
+            if (Inv.has(p, Items.BOW) && Inv.count(p, Items.ARROW) < ARROWS && (Inv.count(p, Items.FLINT) < 2 || Inv.count(p, Items.FEATHER) == 0)) return null;
+        }
         if (!Inv.has(p, Items.BOW) && !cool(bot, "bow")) {
             if (Inv.count(p, Items.STRING) >= 3) { stage = no + ". 활 만들기"; return run(bot, "bow", () -> new CraftTask(Items.BOW, 1)); }
             stage = no + ". 활용 실 모으기 (" + Inv.count(p, Items.STRING) + "/3)";
@@ -1143,7 +1225,8 @@ public class BeatGameTask extends Task {
                 {Items.IRON_CHESTPLATE, 8}, {Items.IRON_LEGGINGS, 7}, {Items.IRON_BOOTS, 4}, {Items.IRON_HELMET, 5}};
         for (Object[] c : cost) {
             Item it = (Item) c[0];
-            if (Inv.has(p, it) || worn(p, it)) n += (int) c[1];
+            if (it == Items.BUCKET || it == Items.WATER_BUCKET || it == Items.LAVA_BUCKET) n += Inv.count(p, it) * 3;
+            else if (Inv.has(p, it) || worn(p, it)) n += (int) c[1];
         }
         return n;
     }

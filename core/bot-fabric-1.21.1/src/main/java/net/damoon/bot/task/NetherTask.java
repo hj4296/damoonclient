@@ -46,6 +46,7 @@ public class NetherTask extends Task {
     private boolean bunkerFailed;
     private boolean healing;
     private int fortTicks, rackGiveUp;
+    private final net.damoon.bot.Barter barter = new net.damoon.bot.Barter();
     private EnderHutTask hut;
     private boolean pearlGiveUp, pearlGiveUpSaved;
     private int pearlStart, hutFails, warpedTicks, warpedFails, waitEnders;
@@ -53,6 +54,8 @@ public class NetherTask extends Task {
     private int warpedSearchSince, lastWarpedScan;
     private boolean warpedHere;
     private int hutRetry;
+    private final net.damoon.bot.EnderSlayer slayer = new net.damoon.bot.EnderSlayer();
+    private final java.util.Set<Long> warpedSeen = new java.util.HashSet<>();
     private final java.util.Set<Long> visited = new java.util.HashSet<>();
 
     @Override public String name() { return "네더"; }
@@ -332,12 +335,14 @@ public class NetherTask extends Task {
                 if (r == S.FAILED) hutFails++;
                 return S.RUNNING;
             }
+            // 금이 있고 피글린이 곁에 있으면 교환 (보조)
+            if (barter.tick(bot)) { detail = "[교환] " + barter.info + " — 진주 " + pearls + "/" + PEARLS; return S.RUNNING; }
             int enders = 0;
             for (var e : l.entitiesForRendering()) if (e instanceof EnderMan && e.distanceTo(p) < 40) enders++;
             BlockPos f0 = PathExec.feet(p);
             boolean onWarped = l.getBlockState(f0.below()).is(Blocks.WARPED_NYLIUM);
             // 보트가 없으면 판자로 만듦 (보트에 태운 엔더맨은 순간이동·이동을 못 함)
-            if (!net.damoon.bot.EnderTrap.hasBoat(p) && boatCraft == null && net.damoon.bot.EnderTrap.boatFor(p) != null && !boatTried) {
+            if (false && !net.damoon.bot.EnderTrap.hasBoat(p) && boatCraft == null && net.damoon.bot.EnderTrap.boatFor(p) != null && !boatTried) {
                 boatCraft = new CraftTask(net.damoon.bot.EnderTrap.boatFor(p), 1);
                 boatTried = true;
             }
@@ -354,15 +359,11 @@ public class NetherTask extends Task {
                 hutRetry = bot.ticks + 20 * 20;
                 return S.RUNNING;
             }
-            if (enders >= 1 && (onWarped || warpedHere)) {
-                // 쳐다봐서 한 마리씩 불러 방패 반격으로 잡음
-                if (!warpedHere) bot.log("뒤틀린 숲에 엔더맨 " + enders + "마리 → 한 마리씩 쳐다봐서 불러 잡기");
+            if (enders >= 1) {
+                // 가장 가까운 엔더맨부터 직접 달려가 치명타로 잡음
+                if (!warpedHere) bot.log("엔더맨 " + enders + "마리 발견 → 직접 사냥");
                 warpedHere = true;
-                if (trap == null) trap = new net.damoon.bot.EnderTrap();
-                trap.stare = !net.damoon.bot.EnderTrap.hasBoat(p) && trapBoatLost();
-                net.damoon.bot.EnderTrap.R tr = trap.tick(bot);
-                detail = "엔더 진주 " + pearls + "/" + PEARLS + " — " + trap.info;
-                if (tr == net.damoon.bot.EnderTrap.R.RUNNING) return S.RUNNING;
+                if (slayer.tick(bot)) { detail = "엔더 진주 " + pearls + "/" + PEARLS + " — " + slayer.info; return S.RUNNING; }
             }
             if (warped == null || warpedTicks++ > 20 * 90) {
                 warpedTicks = 0;
@@ -370,7 +371,8 @@ public class NetherTask extends Task {
                 if (warped == null && warpedSearchSince != 0 && bot.ticks - lastWarpedScan < 100) return explore(bot, "뒤틀린 숲 찾기");
                 lastWarpedScan = bot.ticks;
                 warped = Scan.nearest(l, f0, 6, 32, 120, st -> st.is(Blocks.WARPED_NYLIUM),
-                        b -> l.getBlockState(b.above()).isAir() && l.getBlockState(b.above(2)).isAir() && b.distSqr(f0) > 9);
+                        b -> l.getBlockState(b.above()).isAir() && l.getBlockState(b.above(2)).isAir() && b.distSqr(f0) > 20 * 20 && !warpedSeen.contains(b.asLong() >> 6));
+                if (warped == null && !warpedSeen.isEmpty()) { warpedSeen.clear(); lastWarpedScan = 0; return S.RUNNING; }
                 if (warped == null) {
                     // 근처에 없으면 네더를 돌아다니며 찾음 (엔더맨이 많아 진주를 몇 분이면 모음 — 오버월드에선 1개에 10분 넘게 걸림). 8분 넘게 못 찾으면 포기
                     if (warpedSearchSince == 0) { warpedSearchSince = bot.ticks; bot.log("근처에 뒤틀린 숲이 없음 → 네더를 돌아다니며 찾기"); }
@@ -385,8 +387,8 @@ public class NetherTask extends Task {
             if (nr == Nav.R.FAILED) { bot.nav.stop(); warped = null; if (++warpedFails > 4) pearlGiveUp = true; }
             if (nr == Nav.R.ARRIVED) {
                 bot.nav.stop();
-                if (enders < 2) { detail = "뒤틀린 숲에서 엔더맨 기다리는 중"; if (++waitEnders > 20 * 60) { warped = null; waitEnders = 0; } }
-                else if (Inv.count(p, Inv.throwaway()) >= 16) hut = new EnderHutTask(PEARLS);
+                // 도착했는데 안 보이면 숲 안의 다른 곳으로 계속 돌아다님 (새로 생기는 엔더맨은 24칸 밖에 나타남)
+                warpedSeen.add(warped.asLong() >> 6); warped = null;
             }
             return S.RUNNING;
         }

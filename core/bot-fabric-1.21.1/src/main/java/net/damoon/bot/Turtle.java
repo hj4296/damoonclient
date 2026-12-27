@@ -262,7 +262,7 @@ public final class Turtle {
             boolean foeNear = false;
             for (Entity e : l.entitiesForRendering()) if (Reflex.hostile(e) && e.distanceTo(p) < 10) { foeNear = true; break; }
             // 먹을 게 없으면 갇혀 있어도 체력이 안 참: 오버월드 밤이 아니면 나가서 먹을 것을 구함 (밤엔 아침까지 버팀)
-            boolean hopeless = !canHeal(p) && ticks > 20 * 8 && !night && !(angry && ticks < 20 * 60);
+            boolean hopeless = !canHeal(p) && ticks > 20 * 8 && (!night || !foeNear) && !(angry && ticks < 20 * 60);
             boolean timeout = ticks > 20 * 90 && (canHeal(p) || !night || ticks > 20 * 60 * 8);
             if (((p.getHealth() >= 18 && p.getFoodData().getFoodLevel() >= 17) && !(angry && ticks < 20 * 60)) || timeout || hopeless) {
                 phase = 2;

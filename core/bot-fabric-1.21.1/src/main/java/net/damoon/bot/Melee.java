@@ -143,7 +143,7 @@ public final class Melee {
             bot.ctl.sprint = false;
             return "점프!";
         }
-        boolean falling = !p.onGround() && p.getDeltaMovement().y < -0.05;
+        boolean falling = !p.onGround() && p.fallDistance > 0.05f;
         if (bot.ctl.aimed(p, 25) && (falling || !headroom || p.isInWater())) {
             if (Act.attack(bot, t, 0.9f)) return falling ? "치명타!" : "공격";
         }

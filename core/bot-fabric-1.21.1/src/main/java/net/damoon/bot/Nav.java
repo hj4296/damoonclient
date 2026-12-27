@@ -39,8 +39,20 @@ public final class Nav {
         finder = null;
         exec = null;
         fails = 0;
+        refind = false;
         avoid.clear();
         Act.stopDig(bot);
+    }
+
+    private boolean refind;
+
+    private PathFinder newFinder(LocalPlayer p, BlockPos f, Goal g) {
+        PathFinder n = new PathFinder(p.level(), p, f, g, allowPlace ? Inv.count(p, Inv.throwaway()) : 0);
+        n.canBreak = allowBreak;
+        n.avoid.addAll(avoid);
+        badEdges.values().removeIf(t -> t < bot.ticks);
+        n.badEdges.addAll(badEdges.keySet());
+        return n;
     }
 
     public R go(Goal g) {
@@ -51,8 +63,16 @@ public final class Nav {
         if (goal instanceof Goal.Above a && g instanceof Goal.Above b && Math.abs(a.y() - b.y()) <= 4
                 && !(a.isIn(f0.getX(), f0.getY(), f0.getZ()) && !b.isIn(f0.getX(), f0.getY(), f0.getZ()))) g = goal;
         if (goal == null || !goal.equals(g)) {
-            stop();
-            goal = g;
+            // 움직이는 목표(몹·동물)를 쫓을 때: 멈춰서 새로 찾지 않고, 가던 길을 달리면서 새 길을 계산해 갈아탐
+            if (exec != null && goal instanceof Goal.Near a && g instanceof Goal.Near b
+                    && Math.abs(a.x() - b.x()) + Math.abs(a.y() - b.y()) + Math.abs(a.z() - b.z()) <= 14) {
+                goal = g;
+                finder = null;
+                refind = true;
+            } else {
+                stop();
+                goal = g;
+            }
         }
         BlockPos f = PathExec.feet(p);
         if (g.isIn(f.getX(), f.getY(), f.getZ()) && (p.onGround() || p.isInWater())) {
@@ -61,6 +81,18 @@ public final class Nav {
             Act.stopDig(bot);
             info = "도착";
             return R.ARRIVED;
+        }
+        if (exec != null && refind) {
+            if (finder == null && p.onGround()) finder = newFinder(p, f, g);
+            if (finder != null) {
+                PathFinder.Status fs = finder.step(8_000_000L);
+                if (fs != PathFinder.Status.RUNNING) {
+                    List<PathFinder.Node> np = finder.path();
+                    finder = null;
+                    refind = false;
+                    if (np != null && np.size() >= 2) { Act.stopDig(bot); exec = new PathExec(np); }
+                }
+            }
         }
         if (exec != null) {
             PathExec.R r = exec.tick(bot);
@@ -83,17 +115,13 @@ public final class Nav {
                 waitTicks = 5;
             }
             exec = null;
+            if (refind) { refind = false; finder = null; }
             if (fails > 10) return R.FAILED;
         }
         if (waitTicks > 0) { waitTicks--; return R.RUNNING; }
         if (finder == null) {
             if (!(p.onGround() || p.isInWater() || p.onClimbable())) return R.RUNNING;
-            int blocks = allowPlace ? Inv.count(p, Inv.throwaway()) : 0;
-            finder = new PathFinder(p.level(), p, f, g, blocks);
-            finder.canBreak = allowBreak;
-            finder.avoid.addAll(avoid);
-            badEdges.values().removeIf(t -> t < bot.ticks);
-            finder.badEdges.addAll(badEdges.keySet());
+            finder = newFinder(p, f, g);
         }
         PathFinder.Status s = finder.step(18_000_000L);
         info = "길찾는 중… " + finder.expanded();
