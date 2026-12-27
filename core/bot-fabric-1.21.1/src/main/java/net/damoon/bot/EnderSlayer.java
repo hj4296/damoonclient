@@ -596,6 +596,7 @@ public final class EnderSlayer {
 
     /** 지붕 없이 맞붙기: 도끼 점프 치명타 (한 방 13.5) */
     private boolean duel(Bot bot) {
+        last = info;
         LocalPlayer p = bot.p();
         ClientLevel l = bot.level();
         bot.reflex.ignoreEndermenUntil = bot.ticks + 5; // 엔더맨은 여기서 직접 상대
@@ -626,6 +627,9 @@ public final class EnderSlayer {
             if (bot.nav.go(new Goal.Near(ie.blockPosition(), 1.0)) != Nav.R.FAILED) return true;
             bot.nav.stop();
         }
+        // 방금 엔더맨에게 맞았으면 (다음 타격은 20틱 뒤) 무엇을 하던 중이든 때린 놈을 보고 방패부터
+        if (p.getOffhandItem().is(Items.SHIELD) && bot.lastAttacker instanceof EnderMan hit && hit.isAlive() && hit.isCreepy() && bot.ticks - bot.lastAttackTick < 24
+                && hit.distanceTo(p) < 4.5 && target != hit.getId() && !p.isBlocking()) set(bot, hit);
         Entity t = target >= 0 ? l.getEntity(target) : null;
         if (target >= 0 && t != null && !t.isAlive()) { kills++; bot.log("엔더맨 처치 " + kills + " (진주 " + Inv.count(p, Items.ENDER_PEARL) + ")"); t = null; target = -1; }
         if (near != null && (t == null || t != near && (t.distanceTo(p) > 6 || t instanceof EnderMan x && !x.isCreepy() && nd < 5))) { t = near; set(bot, t); }
@@ -648,6 +652,9 @@ public final class EnderSlayer {
         boolean shield = p.getOffhandItem().is(Items.SHIELD);
         info = "엔더맨 사냥 — 도끼 치명타 (" + (int) Math.ceil(em.getHealth()) + "/40, 잡은 수 " + kills + ")";
         boolean los = p.hasLineOfSight(em);
+        // 화난 놈이 코앞이면 가려져 있어도 방패를 들고 그쪽을 봄 (모서리 너머로 맞던 문제)
+        if (em.isCreepy() && shield && em.distanceTo(p) < 4 && !los && ++blind < 60) { bot.nav.stop(); bot.ctl.lookAt(p, em.position().add(0, 1.0, 0)); bot.ctl.use = true; return true; }
+        if (los) blind = 0;
         if (r > 3.8 || !los) {
             if (r < bestR - 0.4 || em.getId() != waitId) { bestR = r; waited = 0; waitId = em.getId(); }
             if (em.isCreepy() && (los && r < 8 && ++waited < 30 || em.distanceTo(p) < 4 && ++waited < 60)) {
@@ -721,7 +728,7 @@ public final class EnderSlayer {
         return best;
     }
 
-    private int corner, backing;
+    private int corner, backing, blind;
     private int swingTick = -99, swingId = -1, faceSince;
 
     /**
@@ -740,7 +747,16 @@ public final class EnderSlayer {
             if (nook == null || bot.ticks - nookSince > 20 * 8) { nook = findNook(l, f); nookSince = bot.ticks; }
             if (nook != null && !f.equals(nook) && bot.ticks - nookSince < 35) {
                 info = "벽을 등지러 가는 중 (화난 놈 " + mad + ")";
-                if (bot.nav.go(new Goal.Block(nook.getX(), nook.getY(), nook.getZ(), false)) != Nav.R.FAILED) return true;
+                // 붙어 있으면 방패를 들고 보면서 옆걸음, 떨어져 있으면 달려감 (달려가다 등을 맞던 문제)
+                double nd = Math.sqrt(nook.distToCenterSqr(p.position()));
+                if (r < 4 && nd < 3 && nook.getY() == f.getY()) {
+                    bot.nav.stop();
+                    bot.ctl.lookAt(p, em.position().add(0, 1.0, 0));
+                    bot.ctl.use = true;
+                    bot.ctl.moveToward(p, Vec3.atBottomCenterOf(nook));
+                    return true;
+                }
+                if (r >= 4 && bot.nav.go(new Goal.Block(nook.getX(), nook.getY(), nook.getZ(), false)) != Nav.R.FAILED) return true;
                 bot.nav.stop();
                 nook = f;
             }
@@ -781,6 +797,8 @@ public final class EnderSlayer {
         if (r < 0.6 && Reflex.safeBehind(p)) bot.ctl.back = true;
         return true;
     }
+
+    public static String last = "";
 
     private void set(Bot bot, Entity t) { target = t.getId(); since = bot.ticks; goal = null; backing = 0; }
 }

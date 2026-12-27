@@ -80,7 +80,11 @@ public final class Tower {
             // 방패가 있으면 위더 스켈레톤 하나는 방패로 막으며 칼로 상대 (기둥은 쌓는 사이 맞고 밀려 떨어짐)
             boolean shield = p.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD);
             boolean want = count >= 2 || (count >= 1 && ((wither && !shield) || ranged || p.getHealth() < 12) && cd < 9);
-            if (want && cd < 3.8) return false; // 이미 붙었으면 먼저 방패로 밀어냄
+            // 이미 붙었으면 먼저 방패로 밀어냄. 피글린·호글린은 빠르고 세서(한 대 6~7) 쌓는 1.5초 동안 따라붙음 → 멀 때만
+            boolean brute = false;
+            for (Entity e : l.entitiesForRendering())
+                if ((e instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin || e instanceof net.minecraft.world.entity.monster.hoglin.Hoglin) && groundMelee(e) && e.distanceTo(p) < 12) { brute = true; break; }
+            if (want && cd < (brute && shield ? 8.5 : 3.8)) return false;
             // 화난 엔더맨이 있으면 기둥 대신 방패 싸움 (순간이동해서 옆으로 옴)
             for (Entity e : l.entitiesForRendering())
                 if (e instanceof net.minecraft.world.entity.monster.EnderMan em && em.isCreepy() && em.distanceTo(p) < 16) return false;
@@ -129,7 +133,7 @@ public final class Tower {
             info = "기둥 쌓는 중 (" + (feet.getY() - base.getY()) + "/" + height + ")";
             reflex.doing = info;
             if (ticks > 20 * 8) { active = false; bot.log("기둥을 못 쌓음"); return false; }
-            if (closest != null && cd < 2.3 && feet.getY() - base.getY() < 2 && p.onGround()) {
+            if (closest != null && cd < 3.0 && feet.getY() - base.getY() < 2 && p.onGround()) {
                 active = false;
                 bot.log("쌓는 중에 붙음 → 방패부터");
                 return false;

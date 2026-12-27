@@ -94,11 +94,11 @@ public class LavaPortalTask extends Task {
             if (badSite.contains(b.asLong())) continue;
             for (Direction al : new Direction[]{Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.NORTH}) {
                 Direction bk = al.getCounterClockWise();
-                double c = cost(l, b, al, bk) + r * 0.5 + Math.sqrt(b.distSqr(p.blockPosition())) * 0.1;
+                double c = cost(l, b, al, bk) + r * 2.2 + Math.sqrt(b.distSqr(p.blockPosition())) * 0.1;
                 if (c < best) { best = c; base = b; along = al; back = bk; }
             }
         }
-        return best < 70;
+        return best < 100;
     }
 
     private static double cost(ClientLevel l, BlockPos b, Direction al, Direction bk) {
@@ -238,6 +238,7 @@ public class LavaPortalTask extends Task {
         {
             // 뒷벽이 비어 있으면 그대로 부으면 다른 데로 새므로 벽부터 세움
             BlockPos wall = cell.relative(back);
+            if (flimsy(bot.level(), wall)) { Act.dig(bot, wall); return false; }
             if (bot.level().getBlockState(wall).canBeReplaced()) { skip.remove(wall.asLong()); tries.remove(wall.asLong()); placeOrApproach(bot, bot.p(), wall); return false; }
             BlockPos hb = hr.getBlockPos();
             if (hr.getType() == HitResult.Type.BLOCK && !hb.equals(wall) && !bot.level().getBlockState(hb).is(Blocks.OBSIDIAN) && hb.getY() > base.getY()) { Act.dig(bot, hb); return false; }
@@ -248,6 +249,11 @@ public class LavaPortalTask extends Task {
             if (bot.ticks % 40 == 0) bot.dbg("붓기 시야 막힘: " + hr.getBlockPos().toShortString() + " → " + cell.toShortString());
         }
         return false;
+    }
+
+    private boolean flimsy(ClientLevel l, BlockPos q) {
+        BlockState s = l.getBlockState(q);
+        return !s.canBeReplaced() && !s.isFaceSturdy(l, q, back.getOpposite());
     }
 
     private static net.minecraft.world.phys.BlockHitResult clip(Bot bot, Vec3 a, Vec3 b) {
@@ -308,6 +314,8 @@ public class LavaPortalTask extends Task {
         // 뒷벽
         for (int[] w : WALL) {
             BlockPos q = at(w[0], w[1], 1);
+            // 종유석·울타리처럼 면이 꽉 차지 않은 블록은 벽 구실을 못 함 → 캐고 돌로
+            if (flimsy(l, q)) { detail = "뒷벽의 " + l.getBlockState(q).getBlock().getName().getString() + " 치우는 중"; return digOrApproach(bot, p, q); }
             if (!l.getBlockState(q).canBeReplaced()) continue;
             detail = "뒷벽 세우는 중";
             if (placeOrApproach(bot, p, q)) return S.RUNNING;

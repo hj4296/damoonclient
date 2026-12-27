@@ -375,7 +375,10 @@ public class NetherTask extends Task {
             }
             // 숲 안에 들어선 뒤에만 사냥 (멀리서 벽 너머 엔더맨을 쫓다가 숲으로 가는 길을 자꾸 멈추던 문제)
             BlockPos wn = net.damoon.bot.NetherMap.nearest(map.warped, f0, b -> true);
-            boolean inForest = onWarped || slayer.busy() || wn != null && wn.distSqr(f0) < 22 * 22 && Math.abs(wn.getY() - f0.getY()) < 10 && openRoom(l, f0);
+            // 화난 엔더맨이 따라오면 숲 밖이어도 전용 전투(받아치기)로 상대
+            boolean mad = false;
+            for (var e : l.entitiesForRendering()) if (e instanceof EnderMan em0 && em0.isAlive() && em0.isCreepy() && em0.distanceTo(p) < 10) { mad = true; break; }
+            boolean inForest = onWarped || mad || slayer.busy() || wn != null && wn.distSqr(f0) < 22 * 22 && Math.abs(wn.getY() - f0.getY()) < 10 && openRoom(l, f0);
             if (slayer.busy() || enders >= 1 && inForest) {
                 // 가장 가까운 엔더맨부터 직접 달려가 치명타로 잡음
                 if (!warpedHere) bot.log("엔더맨 " + enders + "마리 발견 → 직접 사냥");

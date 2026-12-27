@@ -126,7 +126,7 @@ public final class Bot {
             dbg("근처:" + nb);
             dbg(String.format("피해 %.1f hp=%.1f 원인=%s 상대=%s 각도=%s 방패=%s 사용중=%s(%d틱) 손=%s 행동=%s", lastHp - hp, hp,
                     src == null ? "-" : src.getMsgId(), who, ang, p.isBlocking(), p.isUsingItem(), p.getTicksUsingItem(),
-                    p.getUseItem().getItem().toString(), reflex.doing));
+                    p.getUseItem().getItem().toString(), (reflex.doing.isEmpty() ? "[" + EnderSlayer.last + "]" : reflex.doing)));
         }
         lastHp = hp;
     }

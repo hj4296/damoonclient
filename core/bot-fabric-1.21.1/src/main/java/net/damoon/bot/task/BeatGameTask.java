@@ -727,7 +727,7 @@ public class BeatGameTask extends Task {
             // (스피드런: 금광석이 36칸 안에 있을 때만. 먹을 게 거의 없으면 금보다 사냥이 먼저)
             if (SPEEDRUN && goldTicks == 0 && !cool(bot, "gold") && Inv.count(p, Items.GOLD_INGOT) + Inv.count(p, Items.RAW_GOLD) == 0) {
                 BlockPos gf = PathExec.feet(p);
-                BlockPos ore = net.damoon.bot.Scan.nearest(l, gf, 2, gf.getY() - 36, gf.getY() + 20, st -> st.is(Blocks.GOLD_ORE) || st.is(Blocks.DEEPSLATE_GOLD_ORE), b -> b.distSqr(gf) < 36 * 36);
+                BlockPos ore = net.damoon.bot.Scan.nearest(l, gf, 3, gf.getY() - 48, gf.getY() + 20, st -> st.is(Blocks.GOLD_ORE) || st.is(Blocks.DEEPSLATE_GOLD_ORE), b -> b.distSqr(gf) < 46 * 46);
                 if (ore == null) { fail(bot, "gold", 20 * 60 * 30); bot.log("가까운 금이 없음 → 금 투구 없이 감"); }
             }
             if (!Inv.has(p, Items.GOLDEN_HELMET) && !worn(p, Items.GOLDEN_HELMET) && !cool(bot, "gold") && (!SPEEDRUN || foodCount(p) >= 3)) {
@@ -735,7 +735,7 @@ public class BeatGameTask extends Task {
                 if (gold < 5) {
                     stage = "7. 금 캐기 (" + gold + "/5) — 피글린이 공격하지 않게";
                     S r = mineDeep(bot, "gold", st -> st.is(Blocks.GOLD_ORE) || st.is(Blocks.DEEPSLATE_GOLD_ORE), is(Items.RAW_GOLD), Inv.count(p, Items.RAW_GOLD) + 5 - gold, -16);
-                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? gold > 0 ? 2 : 1.2 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
+                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? gold > 0 ? 2.2 : 1.8 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
                     return r;
                 }
                 if (Inv.count(p, Items.RAW_GOLD) > 0) {
