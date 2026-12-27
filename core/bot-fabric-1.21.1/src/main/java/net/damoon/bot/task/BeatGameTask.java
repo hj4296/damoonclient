@@ -595,7 +595,8 @@ public class BeatGameTask extends Task {
             return S.RUNNING;
         }
         // (화로 1개로 7개를 구우며 70초 서 있지 않게: 돌이 모여 화로 4개를 만들 수 있을 때 한꺼번에. 배가 고프면 바로)
-        boolean cookNow = !SPEEDRUN || cobble >= 24 || p.getFoodData().getFoodLevel() <= 10 || sub != null;
+        // (철을 다 모아 구울 때 화로 여러 개로 같이. 그 전엔 배고플 때만)
+        boolean cookNow = !SPEEDRUN || Inv.count(p, Items.IRON_INGOT) + Inv.count(p, Items.RAW_IRON) + ironInGear(p) >= ironGoal(p) || p.getFoodData().getFoodLevel() <= 10 || sub != null;
         if (raw >= 4 && food < 12 && cookNow && hasFuel(p) && !cool(bot, "cook")) {
             stage = "3. 고기 굽기";
             Item out = cookedFor(p);

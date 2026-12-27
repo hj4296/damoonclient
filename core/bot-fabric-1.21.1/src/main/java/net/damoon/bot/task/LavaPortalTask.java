@@ -291,6 +291,10 @@ public class LavaPortalTask extends Task {
             if (!l.getBlockState(q).canBeReplaced()) continue;
             if (trench && !l.getBlockState(at(i, 0, 0)).canBeReplaced()) continue;
             detail = "바닥 메우는 중";
+            // 붙일 면이 없는 칸은 나중에 (옆 칸이 채워지면 놓을 수 있음)
+            boolean side = false;
+            for (Direction d : Direction.values()) if (!l.getBlockState(q.relative(d)).canBeReplaced()) { side = true; break; }
+            if (!side) continue;
             if (placeOrApproach(bot, p, q)) return S.RUNNING;
         }
         // 뒷벽
@@ -323,8 +327,9 @@ public class LavaPortalTask extends Task {
     /** 놓는 중이면 true, 이 칸은 건너뛰어도 되면 false */
     private boolean placeOrApproach(Bot bot, LocalPlayer p, BlockPos q) {
         if (skip.contains(q.asLong())) return false;
-        if (Act.reach(p, new AABB(q)) <= 3.9 && tries.merge(q.asLong(), 1, Integer::sum) > 100) { skip.add(q.asLong()); bot.dbg("못 놓는 칸 건너뜀 " + q.toShortString()); return false; }
-        if (Act.reach(p, new AABB(q)) > 3.9) { if (bot.nav.go(new Goal.Reach(q, 3.2)) == Nav.R.FAILED) bot.nav.stop(); return true; }
+        if (Act.reach(p, new AABB(q)) <= 3.9 && tries.merge(q.asLong(), 1, Integer::sum) > 35) { skip.add(q.asLong()); bot.dbg("못 놓는 칸 건너뜀 " + q.toShortString()); return false; }
+        // 내 몸이 그 칸에 겹쳐 있으면 비켜 섬
+        if (Act.reach(p, new AABB(q)) > 3.9 || p.getBoundingBox().intersects(new AABB(q))) { if (bot.nav.go(new Goal.Reach(q, 3.2)) == Nav.R.FAILED) bot.nav.stop(); return true; }
         bot.nav.stop();
         int r = Placer.placeAt(bot, q, Inv.throwaway());
         if (r == -1) { // 내 몸이 겹치거나 붙일 면이 없음 → 서는 자리로
