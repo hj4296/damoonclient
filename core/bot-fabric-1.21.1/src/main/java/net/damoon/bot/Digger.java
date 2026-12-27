@@ -34,6 +34,34 @@ public final class Digger {
         bot.log("방향 바꿈: " + why);
     }
 
+    /** 발밑으로 곧장 파 내려감 (계단의 4배 빠름). 아래 5칸을 미리 보고 용암·물·깊은 구멍이 있으면 계단으로 */
+    private boolean shaft(Bot bot, LocalPlayer p, ClientLevel l, BlockPos f) {
+        if (p.isInWater()) return false;
+        BlockPos b = f.below();
+        for (int k = 1; k <= 5; k++) {
+            BlockPos q = f.below(k);
+            BlockState s = l.getBlockState(q);
+            if (!s.getFluidState().isEmpty() || BlockUtil.isLava(s)) return false;
+            if (k <= 3 && (BlockUtil.fluidNear(l, q.getX(), q.getY(), q.getZ(), true) || BlockUtil.fluidNear(l, q.getX(), q.getY(), q.getZ(), false))) return false;
+        }
+        BlockState bs = l.getBlockState(b);
+        if (!bs.getCollisionShape(l, b).isEmpty() && !BlockUtil.breakable(l, b.getX(), b.getY(), b.getZ(), bs)) return false;
+        // 밑이 비어 있으면 3칸 안에 단단한 바닥이 있어야 함
+        int drop = 0;
+        while (drop < 4 && l.getBlockState(b.below(drop + 1)).getCollisionShape(l, b.below(drop + 1)).isEmpty()) drop++;
+        if (drop >= 3) return false;
+        info = "곧장 파 내려가는 중 (y=" + f.getY() + ")";
+        Vec3 c = new Vec3(f.getX() + 0.5, p.getY(), f.getZ() + 0.5);
+        if (Math.hypot(c.x - p.getX(), c.z - p.getZ()) > 0.18) {
+            bot.ctl.lookYaw(p, c, 60f);
+            bot.ctl.fwd = true;
+            bot.ctl.sneak = true;
+            return true;
+        }
+        if (!bs.getCollisionShape(l, b).isEmpty()) Act.dig(bot, b);
+        return true;
+    }
+
     public boolean tick(Bot bot, Mode mode) {
         LocalPlayer p = bot.p();
         ClientLevel l = bot.level();
@@ -44,6 +72,7 @@ public final class Digger {
             if (++stuck > 20 * 20) { turn(bot, "막힘"); stuck = 0; lastFeet = null; }
         } else { stuck = 0; lastFeet = f; }
 
+        if (mode == Mode.STAIRS && shaft(bot, p, l, f)) return true;
         BlockPos front = f.relative(dir);
         BlockPos[] clear;
         BlockPos floor;

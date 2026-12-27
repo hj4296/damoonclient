@@ -704,7 +704,7 @@ public class BeatGameTask extends Task {
                 if (gold < 5) {
                     stage = "7. 금 캐기 (" + gold + "/5) — 피글린이 공격하지 않게";
                     S r = mineDeep(bot, "gold", st -> st.is(Blocks.GOLD_ORE) || st.is(Blocks.DEEPSLATE_GOLD_ORE), is(Items.RAW_GOLD), Inv.count(p, Items.RAW_GOLD) + 5 - gold, -16);
-                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? 4 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
+                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? 2 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
                     return r;
                 }
                 if (Inv.count(p, Items.RAW_GOLD) > 0) {

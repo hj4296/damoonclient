@@ -40,6 +40,7 @@ public class CraftTask extends Task {
     private String detail = "";
     private BlockPos placed;
     private int pickTicks;
+    private int pend = -1, pendTicks;
 
     public CraftTask(Item item, int count) {
         this.item = item;
@@ -115,6 +116,11 @@ public class CraftTask extends Task {
             return S.DONE;
         }
         if (wait > 0) { wait--; return S.RUNNING; }
+        // 결과가 서버에서 돌아올 때까지 기다림 (서버가 늦으면 같은 걸 여러 번 만들어 재료를 버리던 문제)
+        if (pend >= 0) {
+            if (have(p) <= pend && ++pendTicks < 25) return S.RUNNING;
+            pend = -1;
+        }
         // 가방이 꽉 차면 만든 것을 꺼낼 자리가 없음 → 창을 닫고 잡동사니를 버림
         if (Inv.emptySlots(p) == 0) {
             if (p.containerMenu != p.inventoryMenu) { p.closeContainer(); wait = 2; return S.RUNNING; }
@@ -202,10 +208,12 @@ public class CraftTask extends Task {
             Clicks.click(p, src, 0, ClickType.PICKUP);
             Clicks.dropCarried(p);
         }
-        // 결과 꺼내기 (쉬프트 클릭)
+        // 결과 꺼내기 (쉬프트 클릭). 남은 재료는 창을 닫거나 다음에 만들 때 돌아옴
+        int have0 = have(p);
         Clicks.click(p, 0, 0, ClickType.QUICK_MOVE);
-        clearGrid(p, gridW);
-        wait = 3;
+        pend = have0;
+        pendTicks = 0;
+        wait = 1;
         if (++tries > 80) return S.FAILED;
         return S.RUNNING;
     }
