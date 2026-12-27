@@ -152,6 +152,13 @@ public class LavaPortalTask extends Task {
                 bot.ctl.fwd = true; bot.ctl.sprint = true;
                 if (p.isInWater() || p.horizontalCollision) bot.ctl.jump = true;
             } else if (ObsidianTask.useBucket(bot, Items.BUCKET, w)) wait = 2;
+            // 앞을 가린 흙·돌이 있으면 치움
+            if (vis == null && p.getEyePosition().distanceTo(w) <= 4.6 && stepTicks > 15) {
+                Vec3 front = Vec3.atCenterOf(poured).add(-back.getStepX() * 0.42, 0.33, -back.getStepZ() * 0.42);
+                var h = clip(bot, p.getEyePosition(), front);
+                BlockPos hb = h.getBlockPos();
+                if (h.getType() == HitResult.Type.BLOCK && !l.getBlockState(hb).is(Blocks.OBSIDIAN) && Math.abs(hb.getX() - base.getX()) < 7 && hb.getY() > base.getY() && !hb.equals(poured.relative(back))) { bot.ctl.fwd = false; Act.dig(bot, hb); }
+            }
             if (++stepTicks > 400) { poured = null; stepTicks = 0; }
             return S.RUNNING;
         }
@@ -276,8 +283,9 @@ public class LavaPortalTask extends Task {
         }
         if (++stepTicks > 20 * 90) { bot.log("포털 자리 다지기 시간 초과"); return S.FAILED; }
         // 자리 비우기 (위에서부터)
-        for (int j = 4; j >= 1; j--) for (int k = -2; k <= 0; k++) for (int i = 0; i <= 3; i++) {
-            if (k == -2 && j == 4) continue;
+        // (맨 위 물을 다시 뜨려면 틀 위 앞쪽까지 보여야 함 → 5번째 줄도)
+        for (int j = 5; j >= 1; j--) for (int k = -2; k <= 0; k++) for (int i = 0; i <= 3; i++) {
+            if (k == -2 && j >= 4 || j == 5 && (i == 0 || i == 3 && k == 0)) continue;
             BlockPos q = at(i, j, k);
             if (l.getBlockState(q).canBeReplaced() || l.getBlockState(q).is(Blocks.OBSIDIAN)) continue;
             detail = "포털 자리 비우는 중";

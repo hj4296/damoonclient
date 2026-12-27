@@ -451,7 +451,7 @@ public class BeatGameTask extends Task {
         // ---- 밤: 침대가 있으면 자서 밤을 건너뜀 ----
         // 진주를 모을 때(막대는 다 모았고 진주가 모자람)는 밤에 자지 않음 — 엔더맨은 밤에 나옴
         boolean pearlTime = NetherTask.rods(p) >= NetherTask.RODS && NetherTask.pearls(p) < NetherTask.PEARLS;
-        if ((BedTask.night(l) && BedTask.hasBed(p) && !pearlTime && Inv.count(p, Items.ENDER_EYE) == 0 && !cool(bot, "bed") && bot.ticks > BedTask.nextTry) || sub instanceof BedTask) {
+        if ((BedTask.night(l) && BedTask.hasBed(p) && !pearlTime && Inv.count(p, Items.ENDER_EYE) == 0 && !cool(bot, "bed") && bot.ticks > BedTask.nextTry && (!SPEEDRUN || l.canSeeSky(PathExec.feet(p).above()))) || sub instanceof BedTask) {
             stage = "밤 — 침대에서 자기";
             return run(bot, "bed", BedTask::new);
         }
@@ -463,6 +463,9 @@ public class BeatGameTask extends Task {
             stage = "밤 — 땅 속에 숨기";
             return run(bot, "hide", HideTask::new);
         }
+        int ironNow = Inv.count(p, Items.IRON_INGOT) + Inv.count(p, Items.RAW_IRON) + ironInGear(p);
+        if (ironNow != ironLast) { ironLast = ironNow; ironSlow = 0; }
+        if (sub == null && SPEEDRUN && ironNow < ironGoal(p) && ironNow >= IRON_TARGET - 5 && ++ironSlow > 20 * 18) { ironLess = IRON_TARGET - ironNow; bot.log("남은 철이 멀리 있음 → " + ironNow + "개로 진행"); }
         // 밤엔 땅 위 일(나무·사냥) 대신 땅속에서 철을 캠 — 밤 시간을 놀리지 않음 (굴 속은 밤낮이 같음)
         if (BedTask.dark(l) && l.dimension() == Level.OVERWORLD && tier >= 2 && foodCount(p) >= 2 && sub == null && !cool(bot, "nightiron")) {
             int ironNight = Inv.count(p, Items.IRON_INGOT) + Inv.count(p, Items.RAW_IRON) + ironInGear(p);
@@ -697,6 +700,17 @@ public class BeatGameTask extends Task {
                 }
                 if (way.tick(bot, 20 * 90)) { stage = "7. 가는 길"; detail = way.info; return S.RUNNING; }
             }
+            // 물이 바로 옆이면 지금 떠 둠 (나중에 물 찾아 다시 나가지 않게)
+            if (SPEEDRUN && l.dimension() == Level.OVERWORLD && Inv.has(p, Items.BUCKET) && !Inv.has(p, Items.WATER_BUCKET) && !cool(bot, "waterway") && (sub == null || "waterway".equals(subKey))) {
+                if (sub != null || bot.ticks % 10 == 0) {
+                    BlockPos wf = PathExec.feet(p);
+                    if (sub != null || net.damoon.bot.Scan.nearest(l, wf, 1, wf.getY() - 6, wf.getY() + 5, st -> st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && st.getFluidState().isSource(),
+                            b -> l.getBlockState(b.above()).isAir() && !WaterTask.isBad(b) && b.distSqr(wf) < 14 * 14) != null) {
+                        stage = "7. 지나가는 길에 물 뜨기";
+                        return run(bot, "waterway", WaterTask::new);
+                    }
+                }
+            }
             // ---- 7. 활과 화살 (블레이즈를 멀리서 쏘기 위해, 못 구하면 몇 분 뒤 그냥 감) ----
             S ba = bowAndArrows(bot, p, l, "7");
             if (ba != null) return ba;
@@ -707,7 +721,7 @@ public class BeatGameTask extends Task {
                 if (gold < 5) {
                     stage = "7. 금 캐기 (" + gold + "/5) — 피글린이 공격하지 않게";
                     S r = mineDeep(bot, "gold", st -> st.is(Blocks.GOLD_ORE) || st.is(Blocks.DEEPSLATE_GOLD_ORE), is(Items.RAW_GOLD), Inv.count(p, Items.RAW_GOLD) + 5 - gold, -16);
-                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? gold > 0 ? 4 : 2 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
+                    if (++goldTicks > 20 * 60 * (SPEEDRUN ? gold > 0 ? 4 : 1.4 : 8)) { fail(bot, "gold", 20 * 60 * 30); bot.log("금을 못 찾음 → 금 투구 없이 감"); }
                     return r;
                 }
                 if (Inv.count(p, Items.RAW_GOLD) > 0) {
@@ -743,7 +757,7 @@ public class BeatGameTask extends Task {
             }
             shieldWoodSince = 0;
             // 네더에서 방패가 부서지면 그 자리에서 새로 만들 수 있게 판자 6개는 들고 감 (오버월드까지 돌아오지 않게)
-            if (SPEEDRUN && l.dimension() == Level.OVERWORLD && Inv.count(p, planks) < 6 && !cool(bot, "netherplanks")) {
+            if (SPEEDRUN && l.dimension() == Level.OVERWORLD && Inv.count(p, planks) < 6 && Inv.count(p, Items.SHIELD) < 2 && !cool(bot, "netherplanks")) {
                 if (Inv.count(p, logs) >= 2) { Item pl = plankFor(p); int want = Inv.count(p, planks) + 8; stage = "7. 네더용 판자"; return run(bot, "netherplanks", () -> new CraftTask(pl, want)); }
                 stage = "7. 네더용 판자 (나무 모으기)";
                 if (netherPlankSince == 0) netherPlankSince = bot.ticks;
@@ -772,7 +786,9 @@ public class BeatGameTask extends Task {
             else lit = knownOverworldPortal(l);
             // 네더에 들어가기 전 음식을 넉넉히 (네더엔 먹을 게 거의 없음) — 포털을 짓기 전에 (짓자마자 들어가 버리므로)
             // (못 채워 쉬는 중이어도 8개 밑이면 무조건 더 구함 — 3개로 들어가면 네더에서 바로 '먹을 게 없음'으로 돌아나와 포털을 오가던 문제)
-            if ((foodCount(p) < NETHER_FOOD && !cool(bot, "netherfood") || foodCount(p) < 8) && !(sub instanceof PortalTask)) {
+            // (스피드런: 5개면 떠나되, 바로 옆에 동물이 보이면 넉넉히 챙김)
+            boolean shortFood = SPEEDRUN ? foodCount(p) < 5 || foodCount(p) < 10 && animalNear(p, l) : foodCount(p) < NETHER_FOOD && !cool(bot, "netherfood") || foodCount(p) < 8;
+            if (shortFood && !(sub instanceof PortalTask) && !(sub instanceof LavaPortalTask)) {
                 stage = "7. 네더 가기 전 음식 챙기기 (" + foodCount(p) + "/" + NETHER_FOOD + ")";
                 if (Inv.count(p, rawMeat()) >= 3 && hasFuel(p) && !cool(bot, "cook")) {
                     Item out = cookedFor(p);
@@ -981,6 +997,13 @@ public class BeatGameTask extends Task {
         for (var e : l.entitiesForRendering())
             if (e instanceof net.minecraft.world.entity.animal.Sheep s && !s.isBaby() && !s.isSheared() && s.distanceTo(p) < 22 && p.hasLineOfSight(s)) n++;
         return n >= 2;
+    }
+
+    private static boolean animalNear(LocalPlayer p, ClientLevel l) {
+        for (var e : l.entitiesForRendering())
+            if (e instanceof net.minecraft.world.entity.animal.Animal a && !a.isBaby() && a.isAlive() && a.distanceTo(p) < 20 && Math.abs(a.getY() - p.getY()) < 5 && p.hasLineOfSight(a)
+                    && (e instanceof net.minecraft.world.entity.animal.Cow || e instanceof net.minecraft.world.entity.animal.Pig || e instanceof net.minecraft.world.entity.animal.Sheep || e instanceof net.minecraft.world.entity.animal.Chicken)) return true;
+        return false;
     }
 
     private int castSince;
@@ -1249,9 +1272,14 @@ public class BeatGameTask extends Task {
     }
 
     /** 철 장비를 다 입은 뒤엔 1~2개 모자란다고 다시 캐러 가지 않음 */
+    /** 마지막 몇 개가 멀리 있으면 그만큼 목표를 낮춤 (철 1개 찾느라 3분 쓰지 않게). 갑옷 조각 하나를 덜 만들 뿐 */
+    private static int ironLess;
+    { ironLess = 0; }
+    private int ironSlow, ironLast;
+
     private static int ironGoal(LocalPlayer p) {
         boolean geared = SPEEDRUN && worn(p, Items.IRON_CHESTPLATE) && (Inv.has(p, Items.IRON_PICKAXE) || Inv.has(p, Items.DIAMOND_PICKAXE)) && Inv.has(p, Items.IRON_SWORD);
-        return geared ? IRON_TARGET - 6 : IRON_TARGET;
+        return geared ? IRON_TARGET - 6 : IRON_TARGET - ironLess;
     }
 
     private static int ironInGear(LocalPlayer p) {
