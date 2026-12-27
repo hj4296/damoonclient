@@ -139,7 +139,8 @@ public final class BlazeBunker {
         return out;
     }
 
-    private int openFails;
+    private int openFails, lows;
+    private boolean decided, wasLow;
     private boolean announced;
 
     /** 스포너 위에 서서 싸움: 스폰되는 블레이즈는 바로 칼이 닿고, 멀리 뜬 건 반사 행동이 활·접근으로 처리 */
@@ -190,7 +191,15 @@ public final class BlazeBunker {
     public R tick(Bot bot, int rods, int want) {
         LocalPlayer p = bot.p();
         ClientLevel l = bot.level();
+        // 고수처럼 처음부터 스포너 위에서 싸움 (40초에 막대 3개 — 벙커는 짓고 들어가는 데만 2분). 두 번 위험해지면 벙커로
+        if (!decided && !quick) {
+            decided = true;
+            open = p.getOffhandItem().is(Items.SHIELD) || Inv.has(p, Items.SHIELD);
+        }
         if (open && !quick) {
+            boolean low = p.getHealth() < 7;
+            if (low && !wasLow && ++lows >= 3) { open = false; cell = null; phase = 0; returnStart = 0; bot.log("스포너 위가 위험함 → 벙커로"); return R.RUNNING; }
+            wasLow = low;
             List<Entity> bl = new ArrayList<>();
             for (Entity e : l.entitiesForRendering()) if (e instanceof Blaze b && b.isAlive() && b.distanceTo(p) < 16) bl.add(e);
             if (!announced) { announced = true; bot.log("블레이즈 스포너 " + spawner.toShortString() + " → 스포너 위에서 방패+칼로 싸움"); }
