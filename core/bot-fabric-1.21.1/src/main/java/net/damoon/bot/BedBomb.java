@@ -58,7 +58,11 @@ public final class BedBomb {
         }
     }
 
-    private int away;
+    private int still;
+    private BlockPos ring;
+    private Vec3 lastFly;
+    private final Archer archer = new Archer();
+    private Vec3 lastHead;
 
     private static double headDist(EnderDragon d, BlockPos b) {
         return d.head.position().add(0, d.head.getBbHeight() * 0.5, 0).distanceTo(Vec3.atCenterOf(b));
@@ -103,9 +107,33 @@ public final class BedBomb {
             double away = Math.hypot(p.getX() - wx, p.getZ() - wz);
             info = hp + " — 멀리서 내려앉기를 기다림";
             if (away > 6) { if (bot.nav.go(new Goal.NearXZ(wx, wz, 4)) == Nav.R.FAILED) bot.nav.stop(); }
-            else { bot.nav.stop(); bot.ctl.lookAt(p, d.position()); }
+            else {
+                bot.nav.stop();
+                // 기다리는 동안 남은 화살로 날아다니는 드래곤을 쏨 (남은 철창 크리스탈의 회복을 상쇄)
+                Vec3 h = d.head.getBoundingBox().getCenter(), v = lastFly == null ? Vec3.ZERO : d.position().subtract(lastFly);
+                double dist = p.getEyePosition().distanceTo(h);
+                if (Inv.has(p, net.minecraft.world.item.Items.BOW) && Inv.count(p, net.minecraft.world.item.Items.ARROW) > 0 && dist > 6 && dist < 55 && p.hasLineOfSight(d) && d.getHealth() < 199) {
+                    info = hp + " — 날아다니는 드래곤 저격";
+                    archer.high = false;
+                    archer.tick(bot, h, v);
+                } else { archer.reset(); bot.ctl.lookAt(p, d.position()); }
+            }
+            lastFly = d.position();
             return true;
         }
+        // 앉으면 머리를 거의 못 돌림 (방향은 착지할 때 정해짐) → 머리가 멈추는 즉시 그 옆으로 자리를 옮김
+        if (sit) {
+            Vec3 h = d.head.position();
+            still = lastHead != null && h.distanceTo(lastHead) < 0.12 ? still + 1 : 0;
+            lastHead = h;
+            // 머리 둘레 1칸에 닿으면 한 번에 10씩 다침 → 머리와 내 자리 사이가 2.2칸보다 좁아도 옮김
+            double gap = (stand.getX() + 0.5 - h.x) * dir.getStepX() + (stand.getZ() + 0.5 - h.z) * dir.getStepZ();
+            if (still >= 3 && (headDist(d, stand.relative(dir.getOpposite(), 3)) > 2.8 || gap < 2.2) && bot.ticks - boom >= 5 && repick(l, d)) {
+                still = 0;
+                bot.dbg("머리 옆으로 자리 옮김 " + stand.toShortString() + " 내 위치 " + f.toShortString());
+            }
+        } else { still = 0; lastHead = null; }
+        archer.reset();
         if (!f.equals(stand)) {
             info = hp + " — 폭격 자리로";
             if (f.distSqr(stand) <= 2 && Math.abs(f.getY() - stand.getY()) <= 1) {
@@ -113,7 +141,19 @@ public final class BedBomb {
                 bot.pathDriving = true;
                 bot.ctl.lookYaw(p, Vec3.atBottomCenterOf(stand), 20f);
                 bot.ctl.fwd = true;
+                bot.ctl.speed = 90f;
                 if (p.horizontalCollision && p.onGround()) bot.ctl.jump = true;
+                return true;
+            }
+            // 드래곤 날개(몸에서 10칸)에 스치면 공중으로 날아감 → 가운데에서 13칸 떨어져 빙 돌아서 감
+            double a0 = Math.atan2(p.getZ() - d.getZ(), p.getX() - d.getX()), a1 = Math.atan2(stand.getZ() + 0.5 - d.getZ(), stand.getX() + 0.5 - d.getX());
+            double da = net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(a1 - a0));
+            if (near && Math.abs(da) > 35) {
+                double an = a0 + Math.toRadians(Math.copySign(Math.min(45, Math.abs(da)), da));
+                int wx = (int) Math.floor(d.getX() + Math.cos(an) * 13), wz = (int) Math.floor(d.getZ() + Math.sin(an) * 13);
+                info = hp + String.format(" — 날개를 피해 돌아서 머리 쪽으로 (%.0f°)", Math.abs(da));
+                if (ring == null || Math.hypot(ring.getX() - p.getX(), ring.getZ() - p.getZ()) < 5 || ring.distSqr(new BlockPos(wx, ring.getY(), wz)) > 200) ring = new BlockPos(wx, top(l, wx, wz) + 1, wz);
+                if (bot.nav.go(new Goal.Near(ring, 2)) == Nav.R.FAILED) bot.nav.stop();
                 return true;
             }
             if (bot.nav.go(new Goal.Block(stand.getX(), stand.getY(), stand.getZ(), false)) == Nav.R.FAILED) { bot.nav.stop(); stand = null; tries++; }
@@ -124,9 +164,6 @@ public final class BedBomb {
         double ox = stand.getX() + 0.5 - p.getX(), oz = stand.getZ() + 0.5 - p.getZ();
         if (ox * ox + oz * oz > 0.03) bot.ctl.moveToward(p, Vec3.atBottomCenterOf(stand));
         Direction in = dir.getOpposite();
-        // 앉았는데 머리가 1.5초 넘게 다른 쪽에 있으면 머리 옆으로 자리를 옮김
-        away = sit && headDist(d, stand.relative(in, 3)) > 3.4 ? away + 1 : 0;
-        if (away > 30 && ph != EnderDragonPhase.SITTING_FLAMING && repick(l, d)) { away = 0; bot.dbg("머리 옆으로 자리 옮김 " + stand.toShortString()); return true; }
         BlockPos w = stand.relative(in), foot = w.relative(in), headPos = foot.relative(in);
         if (near && bot.ticks % 5 == 0) bot.dbg(String.format("드래곤 %s 체력 %.0f 몸 %.1f %.1f %.1f 머리 %.1f %.1f %.1f 목 %.1f %.1f 나 %.1f %.1f %.1f hp %.0f", ph, d.getHealth(), d.getX(), d.getY(), d.getZ(),
                 d.head.getX(), d.head.getY(), d.head.getZ(), d.getSubEntities()[1].getX(), d.getSubEntities()[1].getZ(), p.getX(), p.getY(), p.getZ(), p.getHealth()));

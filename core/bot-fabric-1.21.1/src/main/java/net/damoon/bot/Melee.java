@@ -50,6 +50,37 @@ public final class Melee {
         return false;
     }
 
+    private static int pushUntil;
+
+    /** 공세: 칼이 차면 바로 벰 (여럿이면 땅에서 휩쓸기, 하나면 점프 치명타), 차는 동안은 뒤로 빠져 거리 벌림 */
+    private static String push(Bot bot, LocalPlayer p, LivingEntity t, double r, float charge, int close, boolean approach) {
+        // 지금 닿는 적 중 체력이 가장 적은 놈부터 (빨리 수를 줄임)
+        LivingEntity best = r <= 3.0 ? t : null;
+        for (Entity e : bot.level().entitiesForRendering())
+            if (e instanceof LivingEntity le && le.isAlive() && Reflex.hostile(e) && Act.reach(p, le.getBoundingBox()) <= 2.9 && p.hasLineOfSight(le)
+                    && !(e instanceof net.minecraft.world.entity.monster.Creeper) && (best == null || le.getHealth() < best.getHealth())) best = le;
+        bot.ctl.use = false;
+        bot.ctl.speed = 90f;
+        if (best == null) {
+            bot.ctl.lookAt(p, t.getBoundingBox().getCenter());
+            if (approach && Bot.safeAhead(p)) { bot.ctl.fwd = true; if (p.horizontalCollision && p.onGround()) bot.ctl.jump = true; }
+            return "공세: 다가감";
+        }
+        double br = Act.reach(p, best.getBoundingBox());
+        bot.ctl.lookAt(p, best.getBoundingBox().getCenter());
+        net.minecraft.core.BlockPos head = p.blockPosition().above(2);
+        boolean room = p.level().getBlockState(head).getCollisionShape(p.level(), head).isEmpty();
+        if (br < 2.4 && Reflex.safeBehind(p)) bot.ctl.back = true;
+        if (p.isUsingItem()) return "공세: 방패 내림";
+        if (close > 0 || !room || p.isInWater()) {
+            if (charge >= 0.9f && bot.ctl.aimed(p, 30) && Act.attack(bot, best, 0.9f)) { engaged.remove(best.getId()); return "공세: 휩쓸어 베기"; }
+            return "공세: 물러나며 베기";
+        }
+        if (charge >= 0.66f && p.onGround()) { bot.ctl.jump = true; return "공세: 점프"; }
+        if (p.fallDistance > 0.05f && bot.ctl.aimed(p, 30) && Act.attack(bot, best, 0.9f)) { engaged.remove(best.getId()); return "공세: 치명타!"; }
+        return "공세: 거리 유지";
+    }
+
     public static String fight(Bot bot, LivingEntity t, boolean approach) {
         LocalPlayer p = bot.p();
         Inv.selectWeapon(p);
@@ -76,6 +107,14 @@ public final class Melee {
         }
         boolean meleeMob = !(t instanceof net.minecraft.world.entity.monster.Creeper) && !Reflex.ranged(t)
                 && !(t instanceof net.minecraft.world.entity.monster.Blaze) && Reflex.hostile(t);
+        // 둘 이상이 붙거나, 2.5초 넘게 막기만 했거나, 막고 있는데도 맞으면(옆·뒤에서 맞음) 공세로: 물러나며 휩쓸어 베고 틈마다 치명타
+        // (포위된 채 방패만 들고 있다가 맞아 죽던 문제 — 방패는 앞만 막음)
+        int close = 0;
+        for (Entity e : bot.level().entitiesForRendering())
+            if (e != t && e instanceof LivingEntity le && le.isAlive() && Reflex.hostile(e) && !Reflex.ranged(le) && e.distanceTo(p) < 4 && Math.abs(e.getY() - p.getY()) < 2) close++;
+        if (meleeMob && close == 0 && p.hurtTime == 0 && r > 5) pushUntil = 0;
+        if (meleeMob && (close > 0 || p.hurtTime > 0 || engagedTicks(bot, t) > 50 && r < 3.5)) pushUntil = bot.ticks + 30;
+        if (meleeMob && bot.ticks < pushUntil) return push(bot, p, t, r, charge, close, approach);
         if (shield && meleeMob) {
             Integer sw = lastSwing.get(t.getId());
             int since = sw == null ? 9999 : bot.ticks - sw;

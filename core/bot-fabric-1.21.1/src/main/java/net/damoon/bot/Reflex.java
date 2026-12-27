@@ -48,7 +48,7 @@ public final class Reflex {
 
     private boolean bombing() {
         if (!bedReady || bot.level() == null || bot.level().dimension() != net.minecraft.world.level.Level.END) return false;
-        if (bot.p().getHealth() < 7) return false;
+        if (bot.p().getHealth() < 5) return false;
         for (Entity e : bot.level().entitiesForRendering())
             if (e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon d && d.isAlive()) return BedBomb.near(d);
         return false;
